@@ -105,6 +105,7 @@ def render(base, options, theme='dark'):
         themed_text(data)
         apply_palette(data, THEMES[theme])
         standard_buttons(data)
+        symbol_border(data)
         monthly_charts(data)
     if 'icon' in options:
         icon(data)
@@ -181,6 +182,17 @@ def monthly_charts(data):
         data[pos+1] = slot
     for site in (0x6176d7, 0x61774a):
         data[site-bias+2] = 4  # center the scale labels on the grid
+
+
+def symbol_border(data):
+    # Shared stock symbol edit (310). Reuse zero in EAX for both null
+    # arguments to fit WS_EX_CLIENTEDGE without moving the creation call.
+    pos = 0x18c8a
+    layout = bytes.fromhex('6a73 6a5e 6a23 6a0c 6888000150')
+    old = b'\x6a\x00' + layout + bytes.fromhex('6a00 6a00 b809000000')
+    require(data[pos:pos+len(old)] == old, 'Unexpected stock symbol edit')
+    data[pos:pos+len(old)] = (bytes.fromhex('31c0 50') + layout
+                               + bytes.fromhex('6800020000 50 b009'))
 
 
 def standard_buttons(data):

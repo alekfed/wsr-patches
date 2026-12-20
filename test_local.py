@@ -44,6 +44,10 @@ def test(source):
                 run(options)
                 data = exe.read_bytes()
                 assert data == engine.render(base,options)
+                if 'skin' in options:
+                    edge = bytes.fromhex('68 00020000')
+                    assert data[0x18c9a:0x18c9f] == data[0x4c52:0x4c57] == edge
+                    assert data[0x18ca2:0x18ca7] == base[0x18ca2:0x18ca7]
                 alert = helper.read_bytes()
                 expected = engine.alerts(qm) if 'skin' in options else qm
                 if 'icon' in options:

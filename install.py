@@ -257,6 +257,15 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Before the stock symbol field gained a client edge.
+            '4608d424b700735e12419b5d9f3a70a9ba16d107457679e90e305084f26515c8': ['skin'],
+            'dcff13313aba0c3c1af5a2d375a9dc818b8321076da291fb55001ca91d523af9': ['skin'],
+            'bac88aa57cd84dce9f2384539df1e105e92073eb898ab584046050bd54da7354': ['skin', 'hotkeys'],
+            '8531b4880d0b97214473a22d60cd968563ab5988d4bbd56e0aec8265169b34fb': ['skin', 'hotkeys'],
+            '103e8cb071d8cb6905b6a8a2c17fabadcbfffb64db8db2a1ffa25dc8ce0c983f': ['skin', 'icon'],
+            '7ee73f448718df63a744e5370f32265218beaa32002bb7d70d2ce6bdb463b8bd': ['skin', 'icon'],
+            '3e18f7bc4b98e6d9572c9a1324af683c92e1e1190ccaa2c489f513ca09ab58c0': ['skin', 'hotkeys', 'icon'],
+            '72178f7254f7ef459f4726a67d19716cfe7f46f6674cf828d95a214414578410': ['skin', 'hotkeys', 'icon'],
             # Narrow bodies with dialog-scaled wicks.
             'c88f02cc41eee06ca59235c0bd024d23cabfc134c938f6e845b2ba3ef7148816': ['skin'],
             '6ea070df51293557a5426c3106d71dc561132ae453d0b2594e9c136152f76bd2': ['skin'],
