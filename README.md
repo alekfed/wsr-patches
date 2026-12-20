@@ -10,7 +10,7 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 1. Save your game and shut down the selected bottle or Wine prefix.
 2. Run `python3 install.py` from this repository.
 3. Choose CrossOver, Wine, or a custom path. Select the game if several are found.
-4. Press Enter to enable each default patch, or enter `n` to skip it.
+4. Press Enter for each default patch or enter `n` to skip it. Choose dark (default), light or system for the skin.
 5. Review the paths and type `y` to apply. Reopen the game normally.
 
 | Option | What changes |
@@ -19,11 +19,62 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 | `skin` | Version 10 dashboard, banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
-**The dark skin affects all applications in the selected bottle or prefix.**
+Buy Stock, Sell Stock and all Research Report recommendation states use the
+standard button colors in both themes. The recommendation text stays visible
+without a separate color code.
+
+**Either skin affects all applications in the selected bottle or prefix.**
 Use a dedicated WSR prefix for isolation. The installer edits the Windows color
 settings and disables visual styles in that prefix. Font rendering depends on
 available fonts, especially Arial, Tahoma and Menlo. The visual preview and
 startup tests used macOS CrossOver. Stock Wine on Linux has not been visually tested.
+
+## Follow macOS appearance at launch
+
+For automatic switching through CrossOver itself, quit the game, shut down
+the bottle and run the following from the repository, adjusting the bottle name.
+
+```sh
+bottle="$HOME/Library/Application Support/CrossOver/Bottles/WSR 9.85"
+python3 crossover_theme.py "$bottle"
+```
+
+Open Wall Street Raider normally from CrossOver. This optional setup uses
+CrossOver's Wine BinPath in this bottle only. A small shell script checks
+appearance for the game shortcut before handing off to the original loader.
+Keep this repository at the same path. When a switch is needed, the launcher waits up to 45 seconds for Wine
+to finish shutting down. If the check fails, a dialog lets you cancel or
+open with the existing colors.
+See `.wsr-theme/last.log` inside the bottle for details. The original bottle
+configuration is backed up there. Run `python3 crossover_theme.py "$bottle" --remove`
+to disable automatic switching before using a fixed theme or undoing the skin.
+Tested with CrossOver 26.3.0 on macOS.
+
+Alternatively, after installing the skin, double-click **Wall Street Raider.command** in this
+folder each time you play. Keep it beside install.py. The shortcut opens
+Terminal, checks macOS appearance, matches the installed skin and opens the
+CrossOver launcher for that bottle. It preserves the hotkey and icon choices.
+It expects one detected game and a matching CrossOver launcher. For multiple
+games replace `--crossover` in the shortcut with `--path "/path/to/WSR.EXE"`.
+
+Appearance changes take effect on the next configured launch. Save and exit WSR
+and shut down the bottle before switching. Both executables contain colors
+and Wine can overwrite registry edits while running. Without the optional setup, the ordinary CrossOver
+launcher keeps the last applied theme. An unchanged theme needs no writes.
+Each actual switch creates a new local backup, so disk usage grows with switches.
+
+To change an installed skin once without launching, run one of these commands
+from the repository. Substitute `--wine` or `--path` as needed. Only `system`
+requires macOS.
+
+```sh
+python3 install.py --crossover --switch --theme light --yes
+python3 install.py --crossover --switch --theme dark --yes
+python3 install.py --crossover --switch --theme system --yes
+```
+
+For a fresh light installation use `python3 install.py --crossover --theme light --yes`.
+Running the regular installer without a theme defaults to dark.
 
 ## Command line
 

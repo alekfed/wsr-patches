@@ -37,11 +37,14 @@ def delta(data, name):
         data[i:i + len(payload)] = payload
 
 
-def alerts(original):
+def alerts(original, theme='dark'):
     require(digest(original) == QM, 'Unsupported QM.EXE')
     data = bytearray(original)
     delta(data, 'alerts')
     require(digest(data) == DARK_QM, 'Alert patch failed verification')
+    if theme == 'light':
+        recolor(data, [(0x1aac,'eef4fa','162e38'), (0x1d66,'20303d','e2edea'),
+                       (0x2096,'141d26','eff5f5')])
     return bytes(data)
 
 
@@ -89,7 +92,7 @@ def icon(data, *, helper=False):
     write32(data, 0x22c, raw + aligned)
 
 
-def render(base, options):
+def render(base, options, theme='dark'):
     require(digest(base) == ORIGINAL, 'Unsupported WSR.EXE')
     data = bytearray(hotkeys.apply(base) if 'hotkeys' in options else base)
     if 'hotkeys' in options:
@@ -98,6 +101,92 @@ def render(base, options):
         skin(data)
         if 'hotkeys' in options:
             require(digest(data) == ATLAS, 'Skin differs from Atlas')
+        if theme == 'light':
+            light_skin(data)
+        standard_buttons(data)
     if 'icon' in options:
         icon(data)
     return bytes(data)
+
+
+def recolor(data, entries):
+    # Only replace verified MOV EAX, COLORREF operands in the skin.
+    for pos, old, new in entries:
+        require(data[pos:pos+5] == bytes.fromhex('b8'+old+'00'), 'Unexpected skin color')
+        data[pos+1:pos+4] = bytes.fromhex(new)
+
+
+def light_text(data):
+    # Palette 15 is pure white. Use 19 (ink) only for SetTextColor calls
+    # paired with a pale SetBkColor. Handle custom buttons separately.
+    foreground = bytes.fromhex('6a0fbb8c3f6c00')
+    sites = []
+    pos = data.find(foreground)
+    while pos >= 0:
+        if (data[pos+22:pos+28] == bytes.fromhex('ff15a0047600') and
+                data[pos+33] == 0x6a and data[pos+34] in (0, 1, 32) and
+                data[pos+35:pos+40] == bytes.fromhex('bb8c3f6c00') and
+                data[pos+55:pos+61] == bytes.fromhex('ff157c047600')):
+            sites.append(pos+1)
+        pos = data.find(foreground, pos+1)
+    require(len(sites) == 116, f'Unexpected light text site count {len(sites)}')
+    # Transaction menu and advice use variable backgrounds. The shared
+    # report list selects its foreground through a local variable.
+    for i in (0x1588b, 0x15a0f):
+        require(data[i-1:i+6] == foreground, 'Unexpected menu foreground')
+        sites.append(i)
+    for i in (0x1755c, 0x17582):
+        require(data[i-6:i+4] == bytes.fromhex('c78574ffffff0f000000'), 'Unexpected report foreground')
+        sites.append(i)
+    for i in sites:
+        data[i] = 19
+
+
+def standard_buttons(data):
+    # Match ordinary buttons (14 = green text, 32 = button face).
+    for pos, fg, bg in [(0x569e, 1, 10), (0x5712, 15, 4)]:
+        for i, old, new, table in [(pos, fg, 14, 0x6c3f8c),
+                                   (pos+33, bg, 32, 0x6c3f8c),
+                                   (pos+66, bg, 32, 0x6c3f18)]:
+            require(data[i-1:i+6] == struct.pack('<BBBI', 106, old, 187, table),
+                    'Unexpected trading button color')
+            data[i] = new
+
+    # Report control 300 sets two locals in its default and five rating
+    # branches. Preserve the rating logic and caption in every branch.
+    for state, (fg, bg) in enumerate([(0,15), (0,10), (15,2), (1,15), (0,14), (14,4)]):
+        pos = 0x17673 + state*29
+        for i, slot, old, new in [(pos, -140, fg, 14), (pos+10, -144, bg, 32)]:
+            require(data[i:i+10] == struct.pack('<HiI', 0x85c7, slot, old),
+                    'Unexpected report button color')
+            data[i+6] = new
+
+
+def light_skin(data):
+    light_text(data)
+    recolor(data, [
+        (0x945f,'141d26','eff5f5'), (0x9485,'142734','ffffff'),
+        (0x950f,'be4051','b53045'), (0x956c,'47596e','b6cbce'),
+        (0x959c,'cbd7df','334f5c'), (0x9602,'28658a','23648a'),
+        (0x962f,'5de0a7','006544'), (0x965c,'60d8c5','006963'),
+        (0x968c,'ff7079','b02239'), (0x96e9,'64e3bb','075942'),
+        (0x97e5,'e2edf2','162e38'), (0x9a68,'20303d','e2edea'),
+    ])
+    # Remap antialiased artwork from navy/white/mint to paper/ink/emerald.
+    # DIB rows are padded to four bytes.
+    for pos in (0x35eb80, 0x367f18):
+        width, height = struct.unpack_from('<II', data, pos+4)
+        stride = (3*width+3) & ~3
+        require(stride*height == read32(data,pos+20), 'Unexpected artwork layout')
+        cache = {}
+        for row in range(height):
+            start = pos+40+row*stride
+            for i in range(start, start+3*width, 3):
+                pixel = bytes(data[i:i+3])
+                if pixel not in cache:
+                    b,g,r = pixel
+                    ink = min(1, max(0, (g-29)/219))
+                    mint = min(ink, max(0, (g-r-9)/118))
+                    cache[pixel] = bytes(round(p + ink*(t-p) + mint*(a-t))
+                                         for p,t,a in zip((245,245,239),(56,46,22),(66,89,7)))
+                data[i:i+3] = cache[pixel]

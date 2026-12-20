@@ -11,13 +11,14 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 import engine
 from engine import digest, require
 import palette
 
 OPTIONS = ('hotkeys', 'skin', 'icon')
-LABELS = ('Extended hotkeys', 'Dark skin and bottle colors', 'Embedded and launcher icon')
+LABELS = ('Extended hotkeys', 'Dashboard skin and bottle colors', 'Embedded and launcher icon')
 HOME = Path.home()
 CX = HOME / 'Library/Application Support/CrossOver/Bottles'
 WINE = Path(os.environ.get('WINEPREFIX') or HOME / '.wine').expanduser()
@@ -109,13 +110,17 @@ def atomic(path, before, after):
         os.replace(f, path)
 
 
+class BottleBusy(ValueError):
+    """Wine still owns the game or its registry."""
+
+
 def offline(files):
     # Wine rewrites user.reg at shutdown. Never race an open game or registry.
     if shutil.which('lsof'):
         proc = subprocess.run(['lsof','-Fn'] + [str(p) for p in files.values() if p.exists()],
                               capture_output=True, text=True)
-        require(proc.returncode == 1 and not proc.stdout.strip(),
-                'Close WSR and shut down the selected bottle before applying patches.')
+        if proc.returncode != 1 or proc.stdout.strip():
+            raise BottleBusy('Close WSR and shut down the selected bottle before applying patches.')
     if 'colors' not in files:
         return
     # Wine names its server directory after the prefix device and inode.
@@ -128,12 +133,13 @@ def offline(files):
             names = [Path(row[1:]).name for row in proc.stdout.splitlines()
                      if row.startswith('n')]
             if names and all(name.startswith('server-') for name in names):
-                require(server not in names, 'Shut down the selected Wine bottle first.')
+                if server in names:
+                    raise BottleBusy('Shut down the selected Wine bottle first.')
                 return
     proc = subprocess.run(['ps', '-ax', '-o', 'comm='], capture_output=True, text=True)
     require(proc.returncode == 0, 'Unable to check running Wine sessions')
     if any('wineserver' in Path(s.strip()).name.lower() for s in proc.stdout.splitlines()):
-        raise ValueError('Cannot identify the active Wine prefix. Close Wine before editing colors.')
+        raise BottleBusy('Cannot identify the active Wine prefix. Close Wine before editing colors.')
 
 
 def commit(files, changes, store, dry):
@@ -194,7 +200,20 @@ def snapshot(folder, key, meta, files):
     return saved
 
 
-def plan(files, options, undo=False):
+def resolve_theme(theme):
+    if theme != 'system':
+        return theme
+    require(sys.platform == 'darwin', 'System appearance requires macOS.')
+    script = ('ObjC.import("Foundation"); '
+              '$.NSUserDefaults.standardUserDefaults.stringForKey("AppleInterfaceStyle").js || "Light"')
+    proc = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', script],
+                          capture_output=True, text=True)
+    name = proc.stdout.strip().lower()
+    require(proc.returncode == 0 and name in ('light', 'dark'), 'Cannot read macOS appearance')
+    return name
+
+
+def plan(files, options, undo=False, theme='dark', switch=False):
     exe = files['game']
     store = exe.parent / '.wsr-patches'
     records = history(store)
@@ -233,13 +252,34 @@ def plan(files, options, undo=False):
     if digest(base) == engine.KEYS:
         base = read(exe.with_name('WSR.EXE.pre-hotkeys'))
     require(digest(base) == engine.ORIGINAL, 'Unsupported build. Expected the original retail WSR 9.85.')
-    changes['game'] = before, engine.render(base, options)
+    if switch:
+        require('game' in first, 'Install the skin first with install.py.')
+        # Match the installed build, including pre-theme installer versions.
+        # Earlier builds before the text and button contrast fixes.
+        legacy = {
+            '9442044112b267541842244bbe928bb8ce8ecd9db3ecd5e09fc181195f5366b6': ['skin'],
+            engine.ATLAS: ['skin','hotkeys'],
+            'f3905201bba0dfdb9d0f195bcb2d7477e1d309ca51ed28e315e5276b7f497834': ['skin','icon'],
+            '6a5ce19c3d047d0adbeea7b1e3a6fdc8a7ec036d7ad57d1abd0d812753f1e3a6': list(OPTIONS),
+            'be12c0306bb754c095b4a05240afd1a893d34f8395024f68206b95a25bbaf75a': ['skin'],
+            'b95b25e5cb25e561a71c5467373f1a63e6942ca5d27fc7425f410f50630f0f11': ['skin','hotkeys'],
+            'edcf59ca2c905da69a5ee8360e246ea683e39a531f7d6815ca8def84da93f670': ['skin','icon'],
+            '9cd7e1b8e5d8f71b6507953083c896e8a684dfeb84d436076a792b8768a2f3ec': list(OPTIONS),
+            '32e0daf203390a2ee3847ee89d560ae1966246da73de854625b2883ec99be29b': ['skin'],
+            '67b58a26c7cee9f08da75e60595caaa3d92663e8426453aff2c72ff52051b5f9': ['skin','hotkeys'],
+            'fe2e7c93926129b6c80441509c5825b5499151e70f9808bcf34cb095d9a2520a': ['skin','icon'],
+            '10501cfcb757c61b7455880e49db7715a7082888b77c59b23c91e033d90a8e4e': list(OPTIONS),
+        }
+        options = legacy.get(digest(before)) or next((opts for opts in (['skin'], ['skin','hotkeys'], ['skin','icon'], list(OPTIONS))
+                        for mode in ('dark','light') if engine.render(base, opts, mode) == before), None)
+        require(options, 'Expected an installed WSR skin. Run install.py first.')
+    changes['game'] = before, engine.render(base, options, theme)
     if 'skin' in options or ('icon' in options and files['helper'].exists()) or 'helper' in first:
         old = current('helper')
         helper = initial('helper') if 'helper' in first else old
         require(digest(helper) == engine.QM, 'Unrecognized QM.EXE')
         if 'skin' in options:
-            helper = engine.alerts(helper)
+            helper = engine.alerts(helper, theme)
         if 'icon' in options:
             data = bytearray(helper)
             engine.icon(data, helper=True)
@@ -248,13 +288,31 @@ def plan(files, options, undo=False):
     if 'skin' in options or 'colors' in first:
         old = current('colors')
         print('Shared Windows colors affect every app in', files['colors'].parent)
-        values = palette.DARK if 'skin' in options else palette.transform(initial('colors'))
+        values = (palette.LIGHT if theme == 'light' else palette.DARK) if 'skin' in options else palette.transform(initial('colors'))
         changes['colors'] = old, palette.transform(old, values)
+    if switch:
+        return store, changes
     for key,name in [('menu','wsr.png'),('launcher','wsr.icns')]:
         if key in first or ('icon' in options and key in files):
             old = current(key)
             changes[key] = old, (engine.ASSETS/name).read_bytes() if 'icon' in options else initial(key)
     return store, changes
+
+
+def startup_switch(files, theme, timeout=45):
+    # A previous session may be flushing user.reg. Always re-read it after
+    # waiting, and keep the normal offline check immediately before commit.
+    deadline = time.monotonic() + timeout
+    while True:
+        store, changes = plan(files, [], theme=theme, switch=True)
+        try:
+            commit(files, changes, store, False)
+            return
+        except BottleBusy:
+            if time.monotonic() >= deadline:
+                raise
+            print('Waiting for Wine to finish shutting down...', flush=True)
+            time.sleep(1)
 
 
 def main():
@@ -269,21 +327,51 @@ def main():
     action.add_argument('--undo', action='store_true', help='Restore pre-installer state')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--yes', action='store_true', help='Accept defaults and skip confirmation')
+    parser.add_argument('--theme', choices=['dark','light','system'], help='Skin appearance (default dark)')
+    action.add_argument('--switch', action='store_true', help='Keep installed skin options and change appearance')
+    parser.add_argument('--launch', action='store_true', help='Open matching CrossOver launcher after --switch')
+    parser.add_argument('--startup', action='store_true', help='Wait for a closing bottle on automatic launch')
     args = parser.parse_args()
+    require(not args.startup or (args.switch and args.yes and not args.launch and not args.dry_run),
+            '--startup requires --switch --yes without --launch or --dry-run')
+    require(not args.launch or args.switch, '--launch requires --switch')
+    require(not args.switch or args.theme, '--switch requires --theme')
+    require(not args.undo or not args.theme, '--undo does not take a theme')
     exe = locate(args)
     files = paths(exe,args.prefix)
     options = args.only or list(OPTIONS)
-    if not (args.only or args.yes or args.undo):
+    if not (args.switch or args.only or args.yes or args.undo):
         options = [k for k,label in zip(OPTIONS,LABELS)
                    if input(label + ' [Y/n] > ').lower().strip() not in ('n','no')]
     require(options or args.undo, 'Nothing selected. Use --undo to restore the initial state.')
-    print('Restore pre-installer state' if args.undo else 'Desired patches: ' + ', '.join(options))
-    store, changes = plan(files, options, args.undo)
+    if args.launch:
+        require('launcher' in files, 'Cannot find the matching CrossOver launcher.')
+        app = files['launcher'].parents[2]
+        print('Launcher:', app)
+    if args.switch:
+        print('Keeping installed hotkeys and icon settings.')
+    else:
+        print('Restore pre-installer state' if args.undo else 'Desired patches: ' + ', '.join(options))
+    theme = 'dark'
+    if 'skin' in options and not args.undo:
+        choice = args.theme
+        if not choice and not args.yes and not args.only:
+            choice = input('Theme (dark/light/system) [dark] > ').strip().lower()
+        require(choice in (None,'','dark','light','system'), 'Unknown theme')
+        theme = resolve_theme(choice or 'dark')
+        print('Theme:', theme)
+    else:
+        require(not args.theme, '--theme requires skin')
+    if args.startup:
+        return startup_switch(files, theme)
+    store, changes = plan(files, options, args.undo, theme, args.switch)
     if not args.dry_run and not args.yes:
         commit(files,changes,store,True)
-        if all(a == b for a,b in changes.values()) or input('Apply these changes? [y/N] > ').strip().lower() not in ('y','yes'):
+        if any(a != b for a,b in changes.values()) and input('Apply these changes? [y/N] > ').strip().lower() not in ('y','yes'):
             return
     commit(files,changes,store,args.dry_run)
+    if args.launch and not args.dry_run:
+        require(subprocess.run(['/usr/bin/open', str(app)]).returncode == 0, 'Launch failed')
 
 
 if __name__ == '__main__':

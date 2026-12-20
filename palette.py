@@ -60,3 +60,21 @@ def transform(raw, values=None):
 
 
 DARK = {k: '"' + v + '"' for k, v in DARK.items()}
+
+
+def light_palette():
+    colors = {
+        'ButtonFace':'e2edea', 'ButtonText':'075942', 'ButtonAlternateFace':'d5e6e1',
+        'ButtonShadow':'afc3be', 'ButtonDkShadow':'819b96', 'ButtonHilight':'ffffff',
+        'ButtonLight':'f4faf8', 'GrayText':'596e74', 'Window':'ffffff',
+        'WindowText':'162e38', 'WindowFrame':'788f94', 'Hilight':'106650',
+        'HilightText':'ffffff', 'HotTrackingColor':'006549', 'Menu':'f5faf9',
+        'MenuBar':'f5faf9', 'MenuText':'162e38', 'MenuHilight':'106650',
+        'Scrollbar':'d6e4e3', 'AppWorkSpace':'eff5f5', 'ActiveBorder':'819b96',
+        'InactiveBorder':'afc3be', 'InfoWindow':'e2edea', 'InfoText':'162e38',
+    }
+    return {**{k: '"' + ' '.join(map(str, bytes.fromhex(v))) + '"'
+               for k, v in colors.items()}, 'ThemeActive': '"0"'}
+
+
+LIGHT = light_palette()
