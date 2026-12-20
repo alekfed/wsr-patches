@@ -13,6 +13,10 @@ import palette
 
 
 def test(source):
+    dawn = palette.REGISTRY['light']
+    assert dawn['ButtonLight'] == dawn['ButtonDkShadow'] == dawn['ButtonFace']
+    assert dawn['ButtonShadow'] == dawn['ButtonHilight']
+    assert dawn['ButtonShadow'] != dawn['ButtonFace']
     base = (source / 'WSR.EXE').read_bytes()
     qm = (source / 'QM.EXE').read_bytes()
     assert engine.digest(base) == engine.ORIGINAL and engine.digest(qm) == engine.QM

@@ -8,15 +8,22 @@ MOON = dict(base='232136', surface='2a273f', face='393552', text='e0def4',
             heading='e3b4cf', headline='ea9a97', selection='9ccfd8', grid='393552')
 DAWN = dict(base='faf4ed', surface='fffaf3', face='f2e9e1', text='464261',
             action='695481', gain='286983', loss='a34965', rose='d7827e',
-            subtle='797593', edge='9893a5', shadow='cecacd', light='ffffff',
+            subtle='797593', edge='9893a5', shadow='cecacd', outline='cbbfca',
             heading='864e68', headline='bf6565', selection='286983', grid='dfdad9')
 
 
 def controls(c):
+    # Wine paints raised and inset edges with the same four system colors.
+    # Blend one line into the face so only one border line stands out.
+    if 'outline' in c:
+        shadow = highlight = c['outline']
+        dark = light = c['face']
+    else:
+        shadow, dark, highlight, light = c['shadow'], c['edge'], c['light'], c['surface']
     return {
         'ButtonFace':c['face'], 'ButtonText':c['action'], 'ButtonAlternateFace':c['grid'],
-        'ButtonShadow':c['shadow'], 'ButtonDkShadow':c['edge'], 'ButtonHilight':c['light'],
-        'ButtonLight':c['surface'], 'GrayText':c['subtle'], 'Window':c['surface'],
+        'ButtonShadow':shadow, 'ButtonDkShadow':dark, 'ButtonHilight':highlight,
+        'ButtonLight':light, 'GrayText':c['subtle'], 'Window':c['surface'],
         'WindowText':c['text'], 'WindowFrame':c['edge'], 'Hilight':c['selection'],
         'HilightText':c['surface'], 'HotTrackingColor':c['gain'], 'Menu':c['surface'],
         'MenuBar':c['surface'], 'MenuText':c['text'], 'MenuHilight':c['selection'],
