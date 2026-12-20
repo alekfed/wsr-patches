@@ -234,11 +234,17 @@ def plan(files, options, undo=False):
         base = read(exe.with_name('WSR.EXE.pre-hotkeys'))
     require(digest(base) == engine.ORIGINAL, 'Unsupported build. Expected the original retail WSR 9.85.')
     changes['game'] = before, engine.render(base, options)
-    if 'skin' in options or 'helper' in first:
+    if 'skin' in options or ('icon' in options and files['helper'].exists()) or 'helper' in first:
         old = current('helper')
         helper = initial('helper') if 'helper' in first else old
         require(digest(helper) == engine.QM, 'Unrecognized QM.EXE')
-        changes['helper'] = old, engine.alerts(helper) if 'skin' in options else helper
+        if 'skin' in options:
+            helper = engine.alerts(helper)
+        if 'icon' in options:
+            data = bytearray(helper)
+            engine.icon(data, helper=True)
+            helper = bytes(data)
+        changes['helper'] = old, helper
     if 'skin' in options or 'colors' in first:
         old = current('colors')
         print('Shared Windows colors affect every app in', files['colors'].parent)

@@ -17,7 +17,7 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 | --- | --- |
 | `hotkeys` | [Extended keyboard controls](HOTKEYS.md) for the dashboard, charts, transactions, quotes and database search. Space and Tab change behavior. |
 | `skin` | Version 10 dashboard, banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
-| `icon` | Green icon inside WSR.EXE and matching CrossOver menu and macOS launcher icon files when detected. |
+| `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
 **The dark skin affects all applications in the selected bottle or prefix.**
 Use a dedicated WSR prefix for isolation. The installer edits the Windows color

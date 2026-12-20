@@ -62,23 +62,27 @@ def skin(data):
         data[pos + 40:pos + 40 + len(pixels)] = pixels
 
 
-def icon(data):
+def icon(data, *, helper=False):
     # Reuse the PROGRAM group and RT_ICON 1. Keep all other resources intact.
     raw = read32(data, 0x204)
     image = (ASSETS / 'icon32.png').read_bytes()
     require(image[:8] == b'\x89PNG\r\n\x1a\n' and
             struct.unpack_from('>II', image, 16) == (32, 32), 'Bad icon')
     group = struct.pack('<HHHBBBBHHIH', 0, 1, 1, 32, 32, 0, 0, 1, 32, len(image), 1)
-    start = 0x56214
+    # Both builds end .rsrc with the icon and group, followed by .rloc.
+    start = 0xb0 if helper else 0x56214
+    entry = 0x80 if helper else 0xf8
+    rva = read32(data, 0x1fc)
+    old_size = read32(data, 0x200)
     group_pos = (start + len(image) + 3) & ~3
     size = group_pos + len(group)
     aligned = (size + 511) & ~511
-    require(0x56600 <= aligned <= 0x57000, 'Icon exceeds resource section')
-    data[raw + start:raw + 0x56600] = bytes(aligned - start)
+    require(old_size <= aligned <= read32(data, 0x224) - rva, 'Icon exceeds resource section')
+    data[raw + start:raw + old_size] = bytes(aligned - start)
     data[raw + start:raw + start + len(image)] = image
     data[raw + group_pos:raw + size] = group
-    write32(data, raw + 0xfc, len(image))
-    write32(data, raw + 0x108, 0x362000 + group_pos)
+    write32(data, raw + entry + 4, len(image))
+    write32(data, raw + entry + 16, rva + group_pos)
     write32(data, 0x10c, size)
     write32(data, 0x1f8, size)
     write32(data, 0x200, aligned)

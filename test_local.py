@@ -40,7 +40,17 @@ def test(source):
                 run(options)
                 data = exe.read_bytes()
                 assert data == engine.render(base,options)
-                assert (helper.read_bytes()!=qm)==('skin' in options)
+                alert = helper.read_bytes()
+                expected = engine.alerts(qm) if 'skin' in options else qm
+                if 'icon' in options:
+                    png = (engine.ASSETS/'icon32.png').read_bytes()
+                    assert alert[0x86b0:0x86b0+len(png)] == png
+                    group = engine.read32(alert, 0x8690) - 0xa000 + 0x8600
+                    assert engine.read32(alert, group+14) == len(png)
+                    assert alert[engine.read32(alert, 0x22c):] == qm[0x8a00:]
+                    assert alert[0x400:0x8600] == expected[0x400:0x8600]
+                else:
+                    assert alert == expected
                 assert (palette.transform(reg.read_bytes())==palette.DARK)==('skin' in options)
                 assert (data[0x2ba0ba]==232)==('hotkeys' in options)
                 assert ((engine.ASSETS/'icon32.png').read_bytes() in data)==('icon' in options)
