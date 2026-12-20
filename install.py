@@ -79,6 +79,9 @@ def paths(exe, prefix=None):
         require(all(p.parent == prefix for p in exe.parents if p.name == 'drive_c'),
                 'The selected prefix does not contain this game')
     result = {'game': exe, 'helper': exe.with_name('QM.EXE')}
+    viewer = exe.with_name('wsrhelp.exe')
+    if viewer.is_file():
+        result['viewer'] = viewer
     if prefix:
         result['colors'] = prefix / 'user.reg'
         icons = prefix / 'windata/cxmenu/icons/hicolor/32x32/apps'
@@ -257,6 +260,42 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Before the shared secondary font changed to Arial Bold.
+            '0626a9354f66e68c65a5388b98147e386dfa66a2c1769a6c02a2b84813a8ddbd': ['skin'],
+            'c3eadc71dc850ee6d272f6cd8c8b1ca7592ade899b624fa2faed5ac86cea6a71': ['skin'],
+            '78708600d6bcc9e0f7f9f7c12cc63b3d9f46f6237eb4828fff3e5d7de9afa232': ['skin', 'hotkeys'],
+            'ef15f4ef94f9660875fc6796371bb5b7ed1c7efc071227185760a8b700bc50f5': ['skin', 'hotkeys'],
+            'd93b33c352910a5d891da1046390b68de0b191c49ced0fd599ddfa4018d2a36a': ['skin', 'icon'],
+            '139462440bc1299268d4022e36515070ace1d457b6461bcab3002cd66138d817': ['skin', 'icon'],
+            '529d00282bce225e978553b99c43183bb24915fea1be676c1d5b67919556e457': ['skin', 'hotkeys', 'icon'],
+            'd4fb3658f9d1e72a3750778af45a837cc04274f4f893ea0073e0f59a3e3c89bd': ['skin', 'hotkeys', 'icon'],
+            # Before alert choices, option fields and report footers.
+            '7ebe00d02e76021f55cc7b411eea609d7f1652b8dce3671a1fcdb3a60e6c502e': ['skin'],
+            '18ba8e111ed9fd37d734332c918aca68d5955254057fcb904d25cb1e880662d9': ['skin'],
+            'bf769fbdb83dbcb76e738d83bae3953a2ca9e5f619cb92aee640d21c023e1c9b': ['skin', 'hotkeys'],
+            '2208a5fbd693f0ea902d5b3a3a344cabc066b624f20a6ff86444bcb546b52fef': ['skin', 'hotkeys'],
+            'c1b7ee5e03f7ebc28db0543682e6b914dfeb8479ddf3ce2f73dd9dcca94f9776': ['skin', 'icon'],
+            '78fc3eb25b6c99fa3f084099ef4402c612503a686eec320d67d8171951a73215': ['skin', 'icon'],
+            'e7058a93e7ab3dd627005941889ef1ed5d1efe85b9fa94ddaab146f52c541aa6': ['skin', 'hotkeys', 'icon'],
+            '089e4354d7f8eacbd1b2a2b8263e8e160875a9abd8e62ec7eb0e26847363291f': ['skin', 'hotkeys', 'icon'],
+            # Before the chart quote matched the axes.
+            '25fd3e465fb1db3b720e079fc11eca5a44ae3b527f697e49b3ba279ab0fef898': ['skin'],
+            '834dee3875d503e24262edb4d18cc3920ee526a31abde2aaafa42a23eeb797ec': ['skin'],
+            '085605f5566b0924d5153e16fdf9bd593c043829a8f3f699da22c86f45ac0dab': ['skin', 'hotkeys'],
+            'e015c96659a9454ad74e3e8c60c545b37572b91c0d9a0380a301d6c47d2d867a': ['skin', 'hotkeys'],
+            '58680fe71f8f0c20dac7153f2ba786e6bce3c9b4ab111b5a392f91606dff8594': ['skin', 'icon'],
+            'dbf3448486b3dd035c47b91528b412a45e16618179185a64fd432cc1fab923c7': ['skin', 'icon'],
+            'aa387b75a4cfd594e8ae10d3ba21877b14ff835ef79ae0cd5a66d518fdb95cd5': ['skin', 'hotkeys', 'icon'],
+            '8085cb01094adbec2abe81238880c01dd30ab45b35c49acb90d1b31f314941ac': ['skin', 'hotkeys', 'icon'],
+            # Before custom input and alert fonts.
+            '4b5b17380e43048bd652175880a8b0ed9259ece02a5db30f6057c978fe8ee2e2': ['skin'],
+            'f840e768473a77b662d0e0d4f6535026a4a8449ca23677c4563d9a86cd1bb8a5': ['skin'],
+            '157692b82a245891b4be5fa94806fc74898a18cd40467936869c9c40ee8f6e98': ['skin', 'hotkeys'],
+            'c9047edaf4d2aeb85f186037449af21a9458c95093cd094abc767236d5e676a0': ['skin', 'hotkeys'],
+            'bb1a4691dfeb1c2f53311fe1d3991e1ad36c870b39af969222b9227492417854': ['skin', 'icon'],
+            'aa5eee8111bb0d770ae547c376c0619f84fc8ad94bb385c43c5db770af17e784': ['skin', 'icon'],
+            '4517eeb6ad34cfc828e69be4d361e2a7d9c4eff96eff5f8c958b0120e8f47228': ['skin', 'hotkeys', 'icon'],
+            'bedd09463e580ad5c32e0a44f11b57575c0e40a56aafa3c74c3eb0d93d424cb8': ['skin', 'hotkeys', 'icon'],
             # Before Quick Search gained keyboard shortcuts.
             'de4a33367731326e80f089bc2b0db4666c0210234ad9929fccf8ed9875b73fea': ['skin', 'hotkeys'],
             'ecdc71dfcc427ab0842eda6440c4312816a7551a7aac57f93157ac548d2aea33': ['skin', 'hotkeys'],
@@ -480,6 +519,12 @@ def plan(files, options, undo=False, theme='dark', switch=False):
             engine.icon(data, helper=True)
             helper = bytes(data)
         changes['helper'] = old, helper
+    if 'viewer' in first or ('viewer' in files and 'skin' in options):
+        old = current('viewer')
+        viewer = initial('viewer') if 'viewer' in first else old
+        if 'skin' in options:
+            viewer = engine.help_font(viewer)
+        changes['viewer'] = old, viewer
     if 'skin' in options or 'colors' in first:
         old = current('colors')
         print('Shared Windows colors affect every app in', files['colors'].parent)

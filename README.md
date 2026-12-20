@@ -31,7 +31,7 @@ These changes are included in the `skin` patch with or without hotkeys.
 | Option | What changes |
 | --- | --- |
 | `hotkeys` | [Extended keyboard controls](HOTKEYS.md) for the dashboard, charts, transactions, quotes and database search. Space and Tab change behavior. |
-| `skin` | Version 10 dashboard, [monthly candlestick charts](#monthly-candlestick-charts), banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
+| `skin` | Version 10 dashboard, [monthly candlestick charts](#monthly-candlestick-charts), banner, news header, fonts, alignment, secondary windows, Help viewer (when present), QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
 The dark and light skins use [Rosé Pine Moon and Dawn](https://rosepinetheme.com/en/palette/).
@@ -45,8 +45,19 @@ without a separate color code.
 **Either skin affects all applications in the selected bottle or prefix.**
 Use a dedicated WSR prefix for isolation. The installer edits the Windows color
 settings and disables visual styles in that prefix. Font rendering depends on
-available fonts, especially Arial, Tahoma and Menlo. The visual preview and
+available fonts, especially Arial and Menlo. The visual preview and
 startup tests used macOS CrossOver. Stock Wine on Linux has not been visually tested.
+
+## Optional CrossOver font settings
+
+These scripts target the macOS CrossOver bottle named `WSR 9.85` and affect
+every app in it. They run separately from the skin installer and its undo command.
+
+- `python3 wsr-fonts.py check` reads menu and message fonts through CrossOver.
+  Use `apply` for Arial Bold or `restore` for the original Tahoma settings.
+- After shutting down the bottle, run `python3 wsr-secondary-fonts.py` to
+  preview caption, icon and status fonts. Add `apply` to use Arial Bold at
+  the existing sizes. Registry backups go in the bottle's `.wsr-font-backups`.
 
 ## Monthly candlestick charts
 
@@ -63,9 +74,9 @@ as an **estimated open** because the game supplies only high, low and close.
 A neutral mark indicates the first month of available history, a month after
 a gap, or no visible change at the current scale.
 
-Wicks and horizontal gridlines stay one pixel thick. Both axes use 12px Arial
-Bold. Each year is centered under its long tick. The latest quote uses 12px
-Tahoma. The ownership diagram uses vertically centered Arial Bold labels.
+Wicks and horizontal gridlines stay one pixel thick. Both axes and the latest
+quote use 12px Arial Bold. Each year is centered under its long tick.
+The ownership diagram uses vertically centered Arial Bold labels.
 
 ## Follow macOS appearance at launch
 

@@ -33,6 +33,10 @@ def test(source):
         helper.write_bytes(qm)
         exe.write_bytes(base)
         assert install.discover(root) == [exe]
+        viewer = folder / 'wsrhelp.exe'
+        original_viewer = source / viewer.name
+        if original_viewer.exists():
+            viewer.write_bytes(original_viewer.read_bytes())
         paths = install.paths(exe)
         def run(options, undo=False, dry=False):
             store, changes = install.plan(paths,options,undo)
@@ -76,12 +80,30 @@ def test(source):
                             engine.icon(expected, helper=True)
                         assert helper.read_bytes() == expected
                         game = exe.read_bytes()
+                        assert game[0x16dd9] == 7  # monospace report
+                        for pos in (0x16951, 0x171ed, 0x20baa8, 0x20d24e, 0x283f3e, 0x284448):
+                            assert game[pos+1] == 0
+                        if viewer.exists():
+                            help_data = viewer.read_bytes()
+                            assert help_data[0xcc5c:0xcc62] == b'Arial\0'
+                            assert engine.read32(help_data, 0xcc50) == 700
+                            assert help_data[0xce00:] == original_viewer.read_bytes()[0xcc00:]
+                        # Runtime InputBox and QM alert use the dashboard weight.
+                        assert game[0x2b76ca] == 0xe8
+                        assert 0x2b76cf + engine.read32(game, 0x2b76cb) == 0x2c1560
+                        assert game[0x2c1577:0x2c157c] == bytes([0xbe,101,102,1,2])
+                        assert game[0x2c1e9c:0x2c1ea2] == b'Menlo\0'
+                        assert 0x11a3 + engine.read32(expected, 0x119f) == 0x7340
+                        assert expected[0x739c:0x73a2] == b'Arial\0'
+                        assert engine.read32(expected, 0x7390) == 700
                         assert game[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b00')
                         assert game[0x2c1e23:0x2c1e26] == bytes([202, 234, 0])
                         assert engine.read32(game, 0x2c1d06) == 2**32 - 12
                         for site in (0x4d2d, 0x1546d, 0x18be9):
                             assert game[site] == 8
-                        for font in (0x2c1d06, 0x2c1ec0):
+                        assert b'tahoma' not in game.lower()
+                        assert game[0x2c1e40:0x2c1e7c] == game[0x2c1d06:0x2c1d42]
+                        for font in (0x2c1d06, 0x2c1e40, 0x2c1ec0):
                             assert game[font+28:font+34] == b'Arial\0'
                             assert engine.read32(game, font+16) == 700
                         for pos in (0x569e, 0x5712):
@@ -89,8 +111,8 @@ def test(source):
                         for state in range(6):
                             pos = 0x17679 + state*29
                             assert game[pos:pos+11:10] == bytes([14, 32])
-                        # Arial Bold in both diagram headings, the company and scale.
-                        for site in (0x54efe9, 0x54f341, 0x54f3b7, 0x61777b):
+                        # Arial Bold in both diagram headings, the company, quote and scale.
+                        for site in (0x54efe9, 0x54f341, 0x54f3b7, 0x615436, 0x61777b):
                             pos = site - 0x400c00
                             assert game[pos:pos+3] == bytes.fromhex('6a00bb')
                         diagram = game[0x54efc0-0x400c00:0x55066a-0x400c00]
@@ -142,6 +164,8 @@ def test(source):
         run([],undo=True)
         assert reg.read_bytes() == original_reg.replace(b'"a"',b'"b"')
         assert exe.read_bytes()==base and helper.read_bytes()==qm
+        if viewer.exists():
+            assert viewer.read_bytes() == original_viewer.read_bytes()
         helper.write_bytes(b'unknown')
         try:
             run(install.OPTIONS)

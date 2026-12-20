@@ -44,6 +44,7 @@ def alerts(original, theme='dark'):
     data = bytearray(original)
     delta(data, 'alerts')
     require(digest(data) == DARK_QM, 'Alert patch failed verification')
+    helper_font(data, 0x119e, 0x7340, 0x7380, 0x409248, 0x6cd1)
     c = THEMES[theme]
     recolor(data, [(0x1aac,'eef4fa',c['text']), (0x1d66,'20303d',c['face']),
                    (0x2096,'141d26',c['base'])])
@@ -123,6 +124,14 @@ def render(base, options, theme='dark'):
         dashboard_text(data, 'hotkeys' in options)
     if 'hotkeys' in options:
         hotkeys.quick_search(data)
+    if 'skin' in options:
+        input_font(data)
+        secondary_fonts(data)
+        # Slot 6 serves search, bonds, swaps and dynamically selected controls.
+        # Copy only LOGFONTA, retaining the per-slot stock fallback and Menlo.
+        require(data[0x2c1e5c:0x2c1e63] == b'Tahoma\0' and
+                read32(data, 0x2c1e50) == 400, 'Unexpected secondary font')
+        data[0x2c1e40:0x2c1e7c] = data[0x2c1d06:0x2c1d42]
     if 'icon' in options:
         icon(data)
     return bytes(data)
@@ -376,11 +385,11 @@ def monthly_charts(data):
     data[0x6166b9-bias] = 19
     struct.pack_into('<Bi', data, 0x616760-bias, 0xe9, 0x6c2c60-0x616765)
     struct.pack_into('<Bi', data, 0x6165c9-bias, 0xe9, 0x61663c-0x6165ce)
-    # Keep the latest quote in Tahoma. Use Arial Bold for the scale.
-    for site, slot in [(0x615436, 6), (0x61777b, 0)]:
+    # Use Arial Bold for the latest quote and scale in both chart sizes.
+    for site in (0x615436, 0x61777b):
         pos = site-bias
         require(data[pos:pos+3] == b'\x6a\x05\xbb', 'Unexpected chart font')
-        data[pos+1] = slot
+        data[pos+1] = 0
     for site in (0x6176d7, 0x61774a):
         data[site-bias+2] = 4  # center the scale labels on the grid
 
@@ -523,3 +532,80 @@ def draw_chart(data, start, stride, width, height, c):
         role = 'gain' if close > opening else 'loss'
         rect(x, low-3-i%4, 1, body+8+i%3, role)
         rect(x-4, low, 9, body, role)
+
+
+def input_font(data):
+    # WM_INITDIALOG in the runtime InputBox. Keep the original dialog units.
+    # Quick Search has moved its key table by this point.
+    site, start = 0x2b76ca, 0x2c1560
+    original = bytes.fromhex('8b5d14 668b03')
+    require(data[site:site+6] == original and data[start:start+63] == bytes(63),
+            'Unexpected input dialog layout')
+    code = bytearray.fromhex('60 e800000000 5f')  # pushad, get PC in edi
+    pc = start + 6
+    code += b'\x8b\x9f' + struct.pack('<i', 0x2c3400-pc)  # dashboard font array
+    exits = []
+    for load in ('', '8b1b'):  # array and slot 0 must both exist
+        code += bytes.fromhex(load + ' 85db 74 00')
+        exits.append(len(code)-1)
+    code += bytes.fromhex('be 65660102')  # edit, prompt, OK, Cancel
+    loop = len(code)
+    code += bytes.fromhex('89f0 0fb6c0 6a00 53 6a30 50 ff7508 ff97')
+    code += struct.pack('<i', 0x76065c-0x400c00-pc)  # SendDlgItemMessageA
+    code += bytes.fromhex('c1ee08 75')
+    code.append((loop-len(code)-1) & 255)
+    for pos in exits:
+        code[pos] = len(code)-pos-1
+    code += b'\x61' + original + b'\xc3'
+    require(len(code) <= 63, 'Input font code exceeds reserved space')
+    data[start:start+len(code)] = code
+    data[site:site+6] = struct.pack('<BiB', 0xe8, start-site-5, 0x90)
+
+
+def secondary_fonts(data):
+    # Slot 0 is Arial Bold. Leave the report list (301, Menlo) alone.
+    sites = [
+        (0x16951, 300, 1), (0x171ed, 304, 6),  # rating and selection hint
+        (0x20baa8, 1310, 6), (0x20bb0e, 1320, 6), (0x20bc91, 1313, 6),
+        (0x20bf22, 1316, 6), (0x20bf8b, 1317, 6), (0x20bff4, 1318, 6),
+        (0x20d1cc, 1280, 6), (0x20d24e, 1370, 6),  # options instructions
+    ]
+    choices = (0x283f3e, 0x283fa8, 0x284012, 0x28407c, 0x2840e6, 0x284150,
+               0x2841ba, 0x284227, 0x284294, 0x284301, 0x28436e, 0x2843db, 0x284448)
+    sites.extend((pos, 1203+3*i, 6) for i, pos in enumerate(choices))
+    for pos, control, slot in sites:
+        require(read32(data, pos-12) == control and
+                data[pos-2:pos+7] == struct.pack('<BBBBBI', 106,48,106,slot,187,0x6c4000),
+                f'Unexpected font for control {control}')
+        data[pos+1] = 0
+
+
+def help_font(original):
+    require(digest(original) == '35a558243db0e64d54822d5e3b948f0f564c3fd4d61b82ed58ae765fb73f3500',
+            'Unsupported wsrhelp.exe')
+    data = bytearray(original)
+    # Extend .text by one file alignment unit without changing any RVA.
+    data[0xcc00:0xcc00] = bytes(512)
+    write32(data, 0x188, 0xca00)
+    for field in (0x1b4, 0x1dc, 0x204, 0x22c):
+        write32(data, field, read32(data, field)+512)
+    helper_font(data, 0xf06, 0xcc00, 0xcc40, 0x40f238, 0xc232)
+    return bytes(data)
+
+
+def helper_font(data, site, start, font, create, resume):
+    # Both programs use slot zero for text and buttons. Keep the stock
+    # handle if CreateFontIndirectA fails.
+    require(data[site:site+5] == struct.pack('<Bi', 0xe8, resume-site-5) and
+            data[start:font+60] == bytes(font+60-start), 'Unexpected helper font setup')
+    pc = start+6
+    code = bytearray.fromhex('50 e800000000 5a 8d8a')
+    code += struct.pack('<i', font-pc) + bytes.fromhex('51 ff92')
+    code += struct.pack('<i', create-0x400c00-pc)
+    code += bytes.fromhex('5a 85c0 0f44c2 e9')
+    code += struct.pack('<i', resume-start-len(code)-4)  # original runtime call
+    data[start:start+len(code)] = code
+    data[font:font+60] = struct.pack('<5i8B32s', -12,0,0,0,700,0,0,0,1,0,0,4,0,b'Arial')
+    data[site:site+5] = struct.pack('<Bi', 0xe8, start-site-5)
+    for field in (0x9c, 0x180):
+        write32(data, field, font+60-0x400)
