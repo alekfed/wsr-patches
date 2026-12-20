@@ -257,6 +257,24 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Initial Rosé Pine release.
+            '22e1a86ab20c164dd4dc875fbd73ef733a91d56989be7983f4147e2dc34e15ab': ['skin'],
+            '222e5009eb735dd3b0ec98b58180345d2976eb8e372c48025986c1967b12eaad': ['skin', 'hotkeys'],
+            '666abf9955ead78428fc62fc845fd7233a28c44091c2d88654f867797695a4cd': ['skin', 'icon'],
+            '1b4379d91567f92c2d73d090a869481cabf026233a323bd9d6788ba781ebcf1a': ['hotkeys', 'skin', 'icon'],
+            'a1f8f881911b2f815ad9214afc29bbb07b6bc78b063cbfd0eb4ef34e5d9b6527': ['skin'],
+            '7b55b940e08b2341d4b5ed2226599fb3ec737ac47c729074fb1472461e2d7279': ['skin', 'hotkeys'],
+            '29cc6279ec1f8782797fd9950d2cb6ed76f397f4b2bd072e50b3661db424f4f0': ['skin', 'icon'],
+            'f16c93b750369f133e049027dc8841d61fe40aaf57cada443b21e186a7a6a8c7': ['hotkeys', 'skin', 'icon'],
+            # Last mint themes with standard buttons.
+            'af7e244da2c3929568f982a66d029dc5ecb9054a49b00ca53eed1b744dcb1f70': ['skin'],
+            '9518e2c9fcb52d7d9dde16817cf1973363d25c89116c862cb333129f468193ea': ['skin', 'hotkeys'],
+            'e1b406a5600bab41a526a0286df59adb5aed8daaa873ebce765d4649763fe69d': ['skin', 'icon'],
+            '2c88248c096c8d87a8e8ced78145975c42984d904123c0f1c0c1206db313399d': ['hotkeys', 'skin', 'icon'],
+            '93e17f411ee1d9f0540e27d0770e4d9d3b531b6f624deaab9c653bb8cbde7b5e': ['skin'],
+            'ddfa83100b0e5a3579ddc95ee1e7cceaf7347836dd17ac42d109658ecc91127d': ['skin', 'hotkeys'],
+            '676eb9b993dc81224264bb0659d66bb5d64e7f6ff5b70bce3b6cb921c9630c1c': ['skin', 'icon'],
+            '4c3e1056bbacb0bfe1aac7bd06c461df691978ad8ca1f80023c6f8ced4e8068d': ['hotkeys', 'skin', 'icon'],
             '9442044112b267541842244bbe928bb8ce8ecd9db3ecd5e09fc181195f5366b6': ['skin'],
             engine.ATLAS: ['skin','hotkeys'],
             'f3905201bba0dfdb9d0f195bcb2d7477e1d309ca51ed28e315e5276b7f497834': ['skin','icon'],
@@ -288,7 +306,7 @@ def plan(files, options, undo=False, theme='dark', switch=False):
     if 'skin' in options or 'colors' in first:
         old = current('colors')
         print('Shared Windows colors affect every app in', files['colors'].parent)
-        values = (palette.LIGHT if theme == 'light' else palette.DARK) if 'skin' in options else palette.transform(initial('colors'))
+        values = palette.REGISTRY[theme] if 'skin' in options else palette.transform(initial('colors'))
         changes['colors'] = old, palette.transform(old, values)
     if switch:
         return store, changes
@@ -356,7 +374,7 @@ def main():
     if 'skin' in options and not args.undo:
         choice = args.theme
         if not choice and not args.yes and not args.only:
-            choice = input('Theme (dark/light/system) [dark] > ').strip().lower()
+            choice = input('Theme (dark = Moon, light = Dawn, system) [dark] > ').strip().lower()
         require(choice in (None,'','dark','light','system'), 'Unknown theme')
         theme = resolve_theme(choice or 'dark')
         print('Theme:', theme)

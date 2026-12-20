@@ -5,6 +5,14 @@ This local installer uses Python 3.9 or newer with only the standard library.
 It supports the specific 32-bit 9.85 release identified by the hashes in
 `engine.py`. The Steam release and unknown builds are excluded.
 
+## Trading desk themes
+
+| Rosé Pine Moon (dark) | Rosé Pine Dawn (light) |
+| --- | --- |
+| [![Trading desk in Rosé Pine Moon](screenshots/moon.png)](screenshots/moon.png) | [![Trading desk in Rosé Pine Dawn](screenshots/dawn.png)](screenshots/dawn.png) |
+
+Select either screenshot to see it at full size.
+
 ## Install
 
 1. Save your game and shut down the selected bottle or Wine prefix.
@@ -18,6 +26,10 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 | `hotkeys` | [Extended keyboard controls](HOTKEYS.md) for the dashboard, charts, transactions, quotes and database search. Space and Tab change behavior. |
 | `skin` | Version 10 dashboard, banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
+
+The dark and light skins use [Rosé Pine Moon and Dawn](https://rosepinetheme.com/en/palette/).
+Dawn uses deeper iris and red tones for small labels. The launcher upgrades
+previous skins on its next automatic switch. For fixed themes, rerun the installer.
 
 Buy Stock, Sell Stock and all Research Report recommendation states use the
 standard button colors in both themes. The recommendation text stays visible

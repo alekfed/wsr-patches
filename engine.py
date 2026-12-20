@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import struct
 import hotkeys
+from palette import THEMES
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
 ORIGINAL = '20b887637fb15c9eca1b516812dd81552aad12c080e4d88328ab54a41cceeba4'
@@ -42,9 +43,9 @@ def alerts(original, theme='dark'):
     data = bytearray(original)
     delta(data, 'alerts')
     require(digest(data) == DARK_QM, 'Alert patch failed verification')
-    if theme == 'light':
-        recolor(data, [(0x1aac,'eef4fa','162e38'), (0x1d66,'20303d','e2edea'),
-                       (0x2096,'141d26','eff5f5')])
+    c = THEMES[theme]
+    recolor(data, [(0x1aac,'eef4fa',c['text']), (0x1d66,'20303d',c['face']),
+                   (0x2096,'141d26',c['base'])])
     return bytes(data)
 
 
@@ -101,8 +102,8 @@ def render(base, options, theme='dark'):
         skin(data)
         if 'hotkeys' in options:
             require(digest(data) == ATLAS, 'Skin differs from Atlas')
-        if theme == 'light':
-            light_skin(data)
+        themed_text(data)
+        apply_palette(data, THEMES[theme])
         standard_buttons(data)
     if 'icon' in options:
         icon(data)
@@ -116,9 +117,9 @@ def recolor(data, entries):
         data[pos+1:pos+4] = bytes.fromhex(new)
 
 
-def light_text(data):
+def themed_text(data):
     # Palette 15 is pure white. Use 19 (ink) only for SetTextColor calls
-    # paired with a pale SetBkColor. Handle custom buttons separately.
+    # paired with a themed SetBkColor. Handle custom buttons separately.
     foreground = bytes.fromhex('6a0fbb8c3f6c00')
     sites = []
     pos = data.find(foreground)
@@ -129,7 +130,7 @@ def light_text(data):
                 data[pos+55:pos+61] == bytes.fromhex('ff157c047600')):
             sites.append(pos+1)
         pos = data.find(foreground, pos+1)
-    require(len(sites) == 116, f'Unexpected light text site count {len(sites)}')
+    require(len(sites) == 116, f'Unexpected themed text site count {len(sites)}')
     # Transaction menu and advice use variable backgrounds. The shared
     # report list selects its foreground through a local variable.
     for i in (0x1588b, 0x15a0f):
@@ -143,7 +144,7 @@ def light_text(data):
 
 
 def standard_buttons(data):
-    # Match ordinary buttons (14 = green text, 32 = button face).
+    # Match ordinary buttons (14 = action text, 32 = button face).
     for pos, fg, bg in [(0x569e, 1, 10), (0x5712, 15, 4)]:
         for i, old, new, table in [(pos, fg, 14, 0x6c3f8c),
                                    (pos+33, bg, 32, 0x6c3f8c),
@@ -162,31 +163,77 @@ def standard_buttons(data):
             data[i+6] = new
 
 
-def light_skin(data):
-    light_text(data)
+def apply_palette(data, c):
     recolor(data, [
-        (0x945f,'141d26','eff5f5'), (0x9485,'142734','ffffff'),
-        (0x950f,'be4051','b53045'), (0x956c,'47596e','b6cbce'),
-        (0x959c,'cbd7df','334f5c'), (0x9602,'28658a','23648a'),
-        (0x962f,'5de0a7','006544'), (0x965c,'60d8c5','006963'),
-        (0x968c,'ff7079','b02239'), (0x96e9,'64e3bb','075942'),
-        (0x97e5,'e2edf2','162e38'), (0x9a68,'20303d','e2edea'),
+        (0x945f,'141d26',c['base']), (0x9485,'142734',c['surface']),
+        (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['shadow']),
+        (0x959c,'cbd7df',c['text']), (0x9602,'28658a',c['selection']),
+        (0x962f,'5de0a7',c['gain']), (0x965c,'60d8c5',c['gain']),
+        (0x968c,'ff7079',c['loss']), (0x96e9,'64e3bb',c['action']),
+        (0x97e5,'e2edf2',c['text']), (0x9a68,'20303d',c['face']),
     ])
-    # Remap antialiased artwork from navy/white/mint to paper/ink/emerald.
-    # DIB rows are padded to four bytes.
+    # The eight group boxes and industry label share slot 14 with buttons
+    # and quotes. Pass a literal COLORREF only at their SetTextColor sites.
+    for pos in (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6c9a, 0x6d0e, 0x721d):
+        start = pos - 1
+        require(data[start:start+13] == bytes.fromhex('6a0ebb8c3f6c00ba01000000e8')
+                and data[start+17:start+28] == bytes.fromhex('ff33ff7510ff15a0047600'),
+                'Unexpected dashboard heading')
+        data[start:start+19] = bytes.fromhex('68' + c['heading'] + '00') + b'\x90' * 14
+
+    # Keep the Atlas lettering, including its antialiased edges.
     for pos in (0x35eb80, 0x367f18):
+        banner = pos == 0x367f18
+        paper = bytes.fromhex(c['surface' if banner else 'base'])
+        ink = bytes.fromhex(c['text'])
+        rose = bytes.fromhex(c['rose' if banner else 'headline'])
+        green, bias = (23, 10) if banner else (29, 9)
         width, height = struct.unpack_from('<II', data, pos+4)
         stride = (3*width+3) & ~3
         require(stride*height == read32(data,pos+20), 'Unexpected artwork layout')
+        left = 570 if banner else 0
+        if banner:
+            require((width, height) == (998, 105), 'Unexpected banner size')
+            draw_chart(data, pos+40, stride, left, height, c)
         cache = {}
         for row in range(height):
             start = pos+40+row*stride
-            for i in range(start, start+3*width, 3):
+            for i in range(start+3*left, start+3*width, 3):
                 pixel = bytes(data[i:i+3])
                 if pixel not in cache:
                     b,g,r = pixel
-                    ink = min(1, max(0, (g-29)/219))
-                    mint = min(ink, max(0, (g-r-9)/118))
-                    cache[pixel] = bytes(round(p + ink*(t-p) + mint*(a-t))
-                                         for p,t,a in zip((245,245,239),(56,46,22),(66,89,7)))
+                    coverage = max(0, min(1, (g-green)/(248-green)))
+                    accent = max(0, min(1, (g-r-bias)/(127-bias)))
+                    tone = max(0, coverage-accent)
+                    cache[pixel] = bytes(round(p + tone*(t-p) + accent*(a-p))
+                                         for p,t,a in zip(paper,ink,rose))[::-1]
                 data[i:i+3] = cache[pixel]
+
+
+def draw_chart(data, start, stride, width, height, c):
+    """Replace the original chart and street photo in the bottom-up BGR bitmap."""
+    colors = {role: bytes.fromhex(c[role])[::-1] for role in ('surface','grid','gain','loss')}
+
+    def rect(x, y, w, h, role):
+        line = colors[role] * w
+        for row in range(y, y+h):
+            offset = start + row*stride + x*3
+            data[offset:offset+len(line)] = line
+
+    rect(0, 0, width, height, 'surface')
+    for x in range(16, 554, 32):
+        rect(x, 10, 1, 85, 'grid')
+    for y in range(18, 95, 17):
+        rect(10, y, 542, 1, 'grid')
+
+    # Decorative prices in pixels above the lower edge.
+    prices = (19, 26, 23, 29, 34, 30, 40, 46, 41, 38, 31, 35, 40, 37,
+              45, 54, 51, 60, 67, 63, 55, 59, 52, 48, 56, 63, 70, 67,
+              75, 71, 66, 73, 82, 78, 86)
+    for i, (opening, close) in enumerate(zip(prices, prices[1:])):
+        x = 16 + 16*i
+        low = min(opening, close)
+        body = abs(close-opening)
+        role = 'gain' if close > opening else 'loss'
+        rect(x, low-3-i%4, 1, body+8+i%3, role)
+        rect(x-4, low, 9, body, role)

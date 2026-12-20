@@ -24,7 +24,7 @@ def test(source):
         helper = folder / 'QM.EXE'
         reg = root / 'user.reg'
         reg.write_bytes(b'WINE REGISTRY Version 2\n\n[Elsewhere]\n"Other"="a"\n')
-        reg.write_bytes(palette.transform(reg.read_bytes(),dict.fromkeys(palette.DARK,'"1"')))
+        reg.write_bytes(palette.transform(reg.read_bytes(),dict.fromkeys(palette.REGISTRY['dark'],'"1"')))
         original_reg = reg.read_bytes()
         helper.write_bytes(qm)
         exe.write_bytes(base)
@@ -51,7 +51,7 @@ def test(source):
                     assert alert[0x400:0x8600] == expected[0x400:0x8600]
                 else:
                     assert alert == expected
-                assert (palette.transform(reg.read_bytes())==palette.DARK)==('skin' in options)
+                assert (palette.transform(reg.read_bytes())==palette.REGISTRY['dark'])==('skin' in options)
                 assert (data[0x2ba0ba]==232)==('hotkeys' in options)
                 assert ((engine.ASSETS/'icon32.png').read_bytes() in data)==('icon' in options)
                 assert engine.read32(data,0x22c) + engine.read32(data,0x228)==len(data)
@@ -62,7 +62,7 @@ def test(source):
                         install.commit(paths, changes, store, False)
                         assert exe.read_bytes() == engine.render(base, options, mode)
                         assert palette.transform(reg.read_bytes()) == (
-                            palette.LIGHT if mode == 'light' else palette.DARK)
+                            palette.REGISTRY['light'] if mode == 'light' else palette.REGISTRY['dark'])
                         expected = bytearray(engine.alerts(qm, mode))
                         if 'icon' in options:
                             engine.icon(expected, helper=True)
@@ -73,13 +73,23 @@ def test(source):
                         for state in range(6):
                             pos = 0x17679 + state*29
                             assert game[pos:pos+11:10] == bytes([14, 32])
-                        if mode == 'light':
-                            # Quote, news, dashboard fields, menu and report use ink.
-                            for pos in (0xa184d, 0x5238, 0x5b62, 0x6c26, 0x1588b, 0x17582):
-                                assert game[pos] == 19 and data[pos] == 15
-                            assert game[0x97e6:0x97e9] == bytes.fromhex('162e38')
-                            assert game[0x9460:0x9463] == bytes.fromhex('eff5f5')
-                            assert expected[0x1aad:0x1ab0] == bytes.fromhex('162e38')
+                        c = palette.THEMES[mode]
+                        # Quote, news, dashboard fields, menu and report use ink.
+                        for pos in (0xa184d, 0x5238, 0x5b62, 0x6c26, 0x1588b, 0x17582):
+                            assert game[pos] == 19
+                        assert game[0x97e6:0x97e9] == bytes.fromhex(c['text'])
+                        assert game[0x9460:0x9463] == bytes.fromhex(c['base'])
+                        assert expected[0x1aad:0x1ab0] == bytes.fromhex(c['text'])
+                        for offset, role in [(0x35eb80, 'base'), (0x367f18, 'surface')]:
+                            assert game[offset+40:offset+43] == bytes.fromhex(c[role])[::-1]
+                        heading = bytes.fromhex('68' + c['heading'] + '00')
+                        assert game[0x5300:0x7300].count(heading) == 9
+                        assert game[0x6146] == 14  # Ticker
+                        assert bytes.fromhex(c['headline'])[::-1] in game[0x35eba8:0x367f18]
+                        # Only chart colors may appear across the former photo.
+                        row = 0x367f18 + 40 + 50*2996
+                        allowed = {bytes.fromhex(c[k])[::-1] for k in ('surface','grid','gain','loss')}
+                        assert all(game[i:i+3] in allowed for i in range(row, row+570*3, 3))
         # Wine can flush unrelated settings while the launcher waits.
         def closing():
             reg.write_bytes(reg.read_bytes().replace(b'"a"', b'"b"'))
@@ -87,7 +97,7 @@ def test(source):
                 patch.object(install.time, 'sleep', side_effect=lambda _: closing()):
             install.startup_switch(paths, 'light')
         assert b'"Other"="b"' in reg.read_bytes()
-        assert palette.transform(reg.read_bytes()) == palette.LIGHT
+        assert palette.transform(reg.read_bytes()) == palette.REGISTRY['light']
         with patch.object(install, 'offline', side_effect=install.BottleBusy()):
             try:
                 install.startup_switch(paths, 'dark', timeout=0)
@@ -95,7 +105,7 @@ def test(source):
                 pass
             else:
                 raise AssertionError('Busy bottle did not time out')
-        assert palette.transform(reg.read_bytes()) == palette.LIGHT
+        assert palette.transform(reg.read_bytes()) == palette.REGISTRY['light']
         run([],undo=True)
         assert reg.read_bytes() == original_reg.replace(b'"a"',b'"b"')
         assert exe.read_bytes()==base and helper.read_bytes()==qm

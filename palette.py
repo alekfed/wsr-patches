@@ -1,28 +1,47 @@
 """Wine control palette and scoped registry edits."""
 import re
 
-palette={
- 'ButtonFace':'20303d','ButtonText':'64e3bb','ButtonAlternateFace':'263b49',
- 'ButtonShadow':'354957','ButtonDkShadow':'2c3d4b','ButtonHilight':'506876','ButtonLight':'415865',
- 'GrayText':'91a5b2','Window':'182531','WindowText':'edf4f8','WindowFrame':'425968',
- 'Hilight':'226950','HilightText':'ffffff','HotTrackingColor':'64e3bb',
- 'Menu':'182531','MenuBar':'182531','MenuText':'edf4f8','MenuHilight':'226950',
- 'Scrollbar':'293d4c','AppWorkSpace':'141d26','ActiveBorder':'506876','InactiveBorder':'354957',
- 'InfoWindow':'20303d','InfoText':'edf4f8'
-}
+# Rosé Pine Moon and Dawn. Deepen Dawn accents for small bitmap text.
+MOON = dict(base='232136', surface='2a273f', face='393552', text='e0def4',
+            action='c4a7e7', gain='9ccfd8', loss='eb6f92', rose='ea9a97',
+            subtle='908caa', edge='56526e', shadow='403d56', light='605c78',
+            heading='e3b4cf', headline='ea9a97', selection='9ccfd8', grid='393552')
+DAWN = dict(base='faf4ed', surface='fffaf3', face='f2e9e1', text='464261',
+            action='695481', gain='286983', loss='a34965', rose='d7827e',
+            subtle='797593', edge='9893a5', shadow='cecacd', light='ffffff',
+            heading='864e68', headline='bf6565', selection='286983', grid='dfdad9')
 
 
+def controls(c):
+    return {
+        'ButtonFace':c['face'], 'ButtonText':c['action'], 'ButtonAlternateFace':c['grid'],
+        'ButtonShadow':c['shadow'], 'ButtonDkShadow':c['edge'], 'ButtonHilight':c['light'],
+        'ButtonLight':c['surface'], 'GrayText':c['subtle'], 'Window':c['surface'],
+        'WindowText':c['text'], 'WindowFrame':c['edge'], 'Hilight':c['selection'],
+        'HilightText':c['surface'], 'HotTrackingColor':c['gain'], 'Menu':c['surface'],
+        'MenuBar':c['surface'], 'MenuText':c['text'], 'MenuHilight':c['selection'],
+        'Scrollbar':c['face'], 'AppWorkSpace':c['base'], 'ActiveBorder':c['edge'],
+        'InactiveBorder':c['shadow'], 'InfoWindow':c['face'], 'InfoText':c['text'],
+    }
+
+
+def registry(c):
+    return {**{k: '"' + ' '.join(map(str, bytes.fromhex(v))) + '"'
+               for k, v in controls(c).items()}, 'ThemeActive': '"0"'}
+
+
+THEMES = {'dark': MOON, 'light': DAWN}
+REGISTRY = {name: registry(colors) for name, colors in THEMES.items()}
+COLOR_KEYS = tuple(controls(MOON))
 COLORS = r'Control Panel\\Colors'
 THEME = r'Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager'
-DARK = {key: ' '.join(map(str, bytes.fromhex(val))) for key, val in palette.items()}
-DARK['ThemeActive'] = '0'
 
 
 def transform(raw, values=None):
     """Edit only these keys in an offline Wine registry, preserving other settings."""
     text = raw.decode('utf-8')
     old = {}
-    for section, keys in [(COLORS, list(palette)), (THEME, ['ThemeActive'])]:
+    for section, keys in [(COLORS, COLOR_KEYS), (THEME, ['ThemeActive'])]:
         header = '[' + section + ']'
         matches = list(re.finditer('^' + re.escape(header) + r'[^\n]*\n', text, re.M))
         if len(matches) > 1 or not text.startswith('WINE REGISTRY Version'):
@@ -57,24 +76,3 @@ def transform(raw, values=None):
                 part = part.rstrip('\n') + '\n' + line + '\n'
         text = text[:start] + part + text[end:]
     return old if values is None else text.encode('utf-8')
-
-
-DARK = {k: '"' + v + '"' for k, v in DARK.items()}
-
-
-def light_palette():
-    colors = {
-        'ButtonFace':'e2edea', 'ButtonText':'075942', 'ButtonAlternateFace':'d5e6e1',
-        'ButtonShadow':'afc3be', 'ButtonDkShadow':'819b96', 'ButtonHilight':'ffffff',
-        'ButtonLight':'f4faf8', 'GrayText':'596e74', 'Window':'ffffff',
-        'WindowText':'162e38', 'WindowFrame':'788f94', 'Hilight':'106650',
-        'HilightText':'ffffff', 'HotTrackingColor':'006549', 'Menu':'f5faf9',
-        'MenuBar':'f5faf9', 'MenuText':'162e38', 'MenuHilight':'106650',
-        'Scrollbar':'d6e4e3', 'AppWorkSpace':'eff5f5', 'ActiveBorder':'819b96',
-        'InactiveBorder':'afc3be', 'InfoWindow':'e2edea', 'InfoText':'162e38',
-    }
-    return {**{k: '"' + ' '.join(map(str, bytes.fromhex(v))) + '"'
-               for k, v in colors.items()}, 'ThemeActive': '"0"'}
-
-
-LIGHT = light_palette()
