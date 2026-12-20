@@ -18,7 +18,7 @@ from engine import digest, require
 import palette
 
 OPTIONS = ('hotkeys', 'skin', 'icon')
-LABELS = ('Extended hotkeys', 'Dashboard skin and bottle colors', 'Embedded and launcher icon')
+LABELS = ('Extended hotkeys', 'Dashboard skin, candlestick charts and bottle colors', 'Embedded and launcher icon')
 HOME = Path.home()
 CX = HOME / 'Library/Application Support/CrossOver/Bottles'
 WINE = Path(os.environ.get('WINEPREFIX') or HOME / '.wine').expanduser()
@@ -257,6 +257,43 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Narrow bodies with dialog-scaled wicks.
+            'c88f02cc41eee06ca59235c0bd024d23cabfc134c938f6e845b2ba3ef7148816': ['skin'],
+            '6ea070df51293557a5426c3106d71dc561132ae453d0b2594e9c136152f76bd2': ['skin'],
+            '9cd2bd9a0eafc82bcc8f331fe24666fd83ab259e7823e6f755f456f001a56f25': ['skin', 'hotkeys'],
+            'cce54aa109089f4f2318bbf64450f69ddf0c0d451f0254a7aa27a1687ab9cded': ['skin', 'hotkeys'],
+            '0eedb15dfcb09f0c5f2c001d0b66f1e0c1c2b7874ce83d84b637848a3bb50afe': ['skin', 'icon'],
+            '26a50d22ec8a14821c6d88e106d8e4eb5953dc3aadf749185094d0710985747f': ['skin', 'icon'],
+            '3a9c3bb0298ced5a3b986e6cdff9225876f0e427134a1efa53a6294a7f686875': ['skin', 'hotkeys', 'icon'],
+            '3fbc2aff4ff93c489030e4b6a3f9f0710f3773c08946b5fe559f630b236d145a': ['skin', 'hotkeys', 'icon'],
+            # Full-width candle bodies.
+            'e90789941f0cc03ad449b66734800546f9f0aceb9740ff4d7611b0fd72bacfaa': ['skin'],
+            '52077a73d0ed02651a08ad635fb97eacaad713a6855751b314773bf3964f4dca': ['skin'],
+            '3e620c34dfe8dce3dde6b6236985e08b422b7df99f01bd6a41710fb206a3f159': ['skin', 'hotkeys'],
+            'fceb8dc328a0fe5a5e314dde8542cb73c88433796afd2d996720cafc8d9c6f7c': ['skin', 'hotkeys'],
+            '4ed0f2c1cbeeac90105515d6d86ca32435d86b28bf27e725ad17608a601310f4': ['skin', 'icon'],
+            'f97af632210e19c7b5ba8224be8a8b24172430015be79e5fbe14728ff32fa1d8': ['skin', 'icon'],
+            '1d600b4b125dba40fc93e68003535305b6573fc7eaf3e3b668e9b583630e1e18': ['skin', 'hotkeys', 'icon'],
+            'df7f36f077110319d1ab962386c1930987a27bfc8cf0c94f5c0c0a2120687dc2': ['skin', 'hotkeys', 'icon'],
+            # First monthly candle release.
+            '55451c7a5f6fe13795877eb6d8059b7b5754193db988f48a43e784e19f4a6a6c': ['skin'],
+            '2c20fb85e0447c31978b38d248ceec221019e06fb747ca6dba92625ac27023e1': ['skin'],
+            '97aa9def17a52b603ff9a4ebeb327eedf5e55128ba12aaa3917e30bad854794a': ['skin', 'hotkeys'],
+            '29d1be99a47b667d2980a3e1da59df26e190c3bd26f3523285cc99142df5010f': ['skin', 'hotkeys'],
+            '8e45b83f5b0052ff84a854e69500863d8e925b4555b544ff4998a262594ef9cb': ['skin', 'icon'],
+            'b84e2083f3760617a985c4b2d368f464dc933b70fe418d1bd000a0ab82dffb2d': ['skin', 'icon'],
+            '79b07d7492982cb78a2e5bb02b79d24ce63fd91b8ffd6e00ec5e6e75a542a3b8': ['skin', 'hotkeys', 'icon'],
+            '3acd216b5a7c0ae75b3eeca2081cfac24e6f2593613f4e178af2f7c53a76ac4b': ['skin', 'hotkeys', 'icon'],
+            'cc7f04a79a5fb7259e35c3aef41d6d3398a847199b949ef33ef94744e8b8be61': ['skin', 'hotkeys', 'icon'],
+            # Before monthly candlesticks.
+            '13fbac834a6c166a32ca76b0e3f4f25aacc54502c2f09c495f70d8dbf3a94d6a': ['skin'],
+            '31dc6265d8c5fa40d2d99bf09a87976eaf2ece7b158b6df17cd470c2ac0d6ba5': ['skin'],
+            'b42ee5128b90281d56c29fe40337ef759794d13f7a82db544918b1e8b3e17871': ['skin', 'hotkeys'],
+            'c427edf27a0734c441059214b0b67deabb610e9da06fc9381ed1b2f3ec6bfbf8': ['skin', 'hotkeys'],
+            'eec231e7e3d69cd559388b9b124b8041eeae3ddd4af6ef5db5919791dcd61573': ['skin', 'icon'],
+            'c70e67822de13f6ab1337376a06f65a0c527d975ed2c98460ce7223bb2f38208': ['skin', 'icon'],
+            'e04502800a68b91041463ea309356b2981abf2f44d5f9ad057695149cc15cdee': ['skin', 'hotkeys', 'icon'],
+            '9a4ec6aa1c2569262d89549cb4767b964686ad88be66bc14afb0afd28193709f': ['skin', 'hotkeys', 'icon'],
             # Initial Rosé Pine release.
             '22e1a86ab20c164dd4dc875fbd73ef733a91d56989be7983f4147e2dc34e15ab': ['skin'],
             '222e5009eb735dd3b0ec98b58180345d2976eb8e372c48025986c1967b12eaad': ['skin', 'hotkeys'],

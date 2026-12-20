@@ -24,7 +24,7 @@ Select either screenshot to see it at full size.
 | Option | What changes |
 | --- | --- |
 | `hotkeys` | [Extended keyboard controls](HOTKEYS.md) for the dashboard, charts, transactions, quotes and database search. Space and Tab change behavior. |
-| `skin` | Version 10 dashboard, banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
+| `skin` | Version 10 dashboard, [monthly candlestick charts](#monthly-candlestick-charts), banner, news header, fonts, alignment, secondary windows, QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
 The dark and light skins use [Rosé Pine Moon and Dawn](https://rosepinetheme.com/en/palette/).
@@ -40,6 +40,22 @@ Use a dedicated WSR prefix for isolation. The installer edits the Windows color
 settings and disables visual styles in that prefix. Font rendering depends on
 available fonts, especially Arial, Tahoma and Menlo. The visual preview and
 startup tests used macOS CrossOver. Stock Wine on Linux has not been visually tested.
+
+## Monthly candlestick charts
+
+The `skin` option includes candlesticks for stocks, interest rates, bond yields,
+commodities and other monthly histories in both themes and chart sizes.
+
+[![Monthly government long bond yield in Rosé Pine Dawn](screenshots/monthly-chart.png)](screenshots/monthly-chart.png)
+
+Teal shows a rise and rose shows a fall. The wick shows the monthly high
+and low. Each body ends at the monthly close and uses the previous close
+as an **estimated open** because the game supplies only high, low and close.
+A neutral mark indicates the first month of available history, a month after
+a gap, or no visible change at the current scale.
+
+Wicks and horizontal gridlines stay one pixel thick. The scale and latest
+quote use 12px Tahoma, and the years use 12px Menlo for even spacing.
 
 ## Follow macOS appearance at launch
 
@@ -132,9 +148,14 @@ Run `python3 test_local.py "/path/to/clean/wsr"` with original WSR.EXE and
 QM.EXE. The tests use temporary directories, exercise all patch combinations,
 simulate a failed write, and check restore and unsupported builds.
 
-The engine builds from verified local bytes. Hotkey assembly and the skin
-font initializer are included as reference source in `assets/`. The text
+To test chart geometry, install the optional Python package `unicorn` and run
+`python3 test_charts.py "/path/to/clean/wsr"`. This emulates the drawing code
+for both themes and chart sizes. The installer itself needs no extra packages.
+
+The engine builds from verified local bytes. The `assets/` directory includes
+assembly for hotkeys, font initialization and monthly charts. Most text
 patches list hexadecimal file offsets and replacement bytes. Skin offsets use
-the expanded layout from `engine.skin`. The BGR files contain replacement
-dashboard artwork. No game installation, saves, registry, or license data
-are required in the repository.
+the expanded layout from `engine.skin`. The chart file `assets/charts.txt`
+uses virtual addresses from the section names in `assets/charts.s`. The BGR
+files contain replacement dashboard artwork. No game installation, saves,
+registry, or license data are required in the repository.

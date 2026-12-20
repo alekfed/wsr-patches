@@ -105,6 +105,7 @@ def render(base, options, theme='dark'):
         themed_text(data)
         apply_palette(data, THEMES[theme])
         standard_buttons(data)
+        monthly_charts(data)
     if 'icon' in options:
         icon(data)
     return bytes(data)
@@ -141,6 +142,45 @@ def themed_text(data):
         sites.append(i)
     for i in sites:
         data[i] = 19
+
+
+def monthly_charts(data):
+    # Reuse the chart dialog's static-control brush lookup. IDs 0x3000+n
+    # select palette slot n. The existing controls still scale with the dialog.
+    bias = 0x400c00
+    for line in (ASSETS / 'charts.txt').read_text().splitlines():
+        address, payload = line.split(maxsplit=1)
+        pos = int(address, 16) - bias
+        code = bytes.fromhex(payload)
+        data[pos:pos+len(code)] = code
+    # Extend virtual text into the remaining reserved skin padding.
+    for field in (0x9c, 0x180):
+        write32(data, field, 0x2c1c00)
+    require(data[0x6baea7-bias:0x6baead-bias] == bytes.fromhex('894d2089551c'),
+            'Unexpected dialog size conversion')
+    for src, dst in [(0x6baea7, 0x6c2bc0),   # grid and wick thickness in pixels
+                     (0x615679, 0x617a4b),   # GetDlgCtrlID result
+                     (0x617605, 0x617aaa),   # horizontal grid
+                     (0x6178be, 0x617a6e),   # empty month resets previous close
+                     (0x6179bc, 0x6c2b48)]:  # after high/low/close scaling
+        struct.pack_into('<Bi', data, src-bias, 0xe9, dst-src-5)
+    for address in (0x6177ed, 0x617836):
+        write32(data, address-bias, 0xffffffff)
+    write32(data, 0x614e6b-bias, 0x3001)  # surface
+    data[0x614e98-bias] = 0
+    data[0x614e9e-bias] = 5
+    write32(data, 0x6175f5-bias, 0x3006)  # shadow
+    # Carry the grid to the edge of the plot at both chart sizes.
+    write32(data, 0x617591-bias, 640)
+    write32(data, 0x6175c6-bias, 333)
+    # Use the skin's 12px Tahoma for quotes and values. The years are
+    # a single space-padded string, so retain fixed pitch with Menlo.
+    for site, slot in [(0x615436, 6), (0x616621, 7), (0x61777b, 6)]:
+        pos = site-bias
+        require(data[pos:pos+3] == b'\x6a\x05\xbb', 'Unexpected chart font')
+        data[pos+1] = slot
+    for site in (0x6176d7, 0x61774a):
+        data[site-bias+2] = 4  # center the scale labels on the grid
 
 
 def standard_buttons(data):
