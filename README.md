@@ -46,7 +46,9 @@ startup tests used macOS CrossOver. Stock Wine on Linux has not been visually te
 The `skin` option includes candlesticks for stocks, interest rates, bond yields,
 commodities and other monthly histories in both themes and chart sizes.
 
-[![Monthly government long bond yield in Rosé Pine Dawn](screenshots/monthly-chart.png)](screenshots/monthly-chart.png)
+| Rosé Pine Moon (dark) | Rosé Pine Dawn (light) |
+| --- | --- |
+| [![Genentech stock chart in Rosé Pine Moon](screenshots/chart-moon.png)](screenshots/chart-moon.png) | [![Genentech stock chart in Rosé Pine Dawn](screenshots/chart-dawn.png)](screenshots/chart-dawn.png) |
 
 Teal shows a rise and rose shows a fall. The wick shows the monthly high
 and low. Each body ends at the monthly close and uses the previous close
@@ -54,8 +56,9 @@ as an **estimated open** because the game supplies only high, low and close.
 A neutral mark indicates the first month of available history, a month after
 a gap, or no visible change at the current scale.
 
-Wicks and horizontal gridlines stay one pixel thick. The scale and latest
-quote use 12px Tahoma, and the years use 12px Menlo for even spacing.
+Wicks and horizontal gridlines stay one pixel thick. Both axes use 12px Arial
+Bold. Each year starts at its original column. The latest quote uses 12px
+Tahoma. The ownership diagram uses vertically centered Arial Bold labels.
 
 ## Follow macOS appearance at launch
 

@@ -12,7 +12,7 @@ import engine
 def test_chart(game):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(0x400000, 0x500000)
-    cpu.mem_write(0x401000, game[0x400:0x2c2000])
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
     frame, stack = 0x810000, 0x800000
     cpu.reg_write(UC_X86_REG_EBP, frame)
     cpu.reg_write(UC_X86_REG_ESP, stack)
@@ -31,7 +31,7 @@ def test_chart(game):
     # Substitute only the Windows control constructor, preserving its stack cleanup.
     put(0x6c3568, 12345)
     cpu.mem_write(0x6bae11, bytes.fromhex('c22800'))
-    cpu.hook_add(UC_HOOK_CODE, capture, begin=0x6bae11, end=0x6bae11)
+    capture_hook = cpu.hook_add(UC_HOOK_CODE, capture, begin=0x6bae11, end=0x6bae11)
 
     # Exercise the actual post-MapDialogRect path, including non-grid controls.
     for control in (0x300a, 0x300c, 0x300e, 0x208):
@@ -79,6 +79,54 @@ def test_chart(game):
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
             assert controls == [(90+width//2, 30, 1, 25, color),
                                 (90, top, 2*(width//2)+1, height, color)], controls
+
+
+    # Exercise the actual label wrappers with stand-ins for the runtime
+    # substring allocator, static constructor and WM_SETFONT.
+    cpu.hook_del(capture_hook)
+    labels, fonts = [], []
+    def label_call(machine, address, size, context):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        if address == 0x6ba1c9:
+            start = machine.reg_read(UC_X86_REG_ECX) - 1
+            length = machine.reg_read(UC_X86_REG_EAX)
+            labels.append(line[start:start+length])
+        elif address == 0x6bb36e:
+            fonts.append(struct.unpack('<4i', machine.mem_read(sp+4, 16)))
+        else:
+            controls.append(struct.unpack('<10i', machine.mem_read(sp+4, 40)))
+            machine.reg_write(UC_X86_REG_EAX, 321)
+            put(frame-0x78, -0x400)
+
+    for addr, stub in [(0x6ba1c9, 'c3'), (0x6bb36e, 'c21000'), (0x6bae11, 'c22800')]:
+        cpu.mem_write(addr, bytes.fromhex(stub))
+        cpu.hook_add(UC_HOOK_CODE, label_call, begin=addr, end=addr)
+    put(0x6c4000, 0x820000)
+    put(0x820000, 987)
+    for left, gap in [(24, 20), (13, 8)]:
+        line = b'YEAR' + b' '*gap + b'2027' + b' '*gap + b'2028  '
+        put(frame-0xd0, 0x830000)
+        put(0x82fffc, len(line))
+        cpu.mem_write(0x830000, line)
+        put(frame-0xa4, left)
+        put(frame-0xa8, 178)
+        put(frame-0x78, -0x400)
+        controls.clear()
+        labels.clear()
+        cpu.emu_start(0x6165c9, 0x61663c, count=1000)
+        assert labels == [b'YEAR', b'2027', b'2028']
+        assert [c[6] for c in controls] == [left + n*(112 if left == 24 else 56) for n in range(3)]
+        assert all(c[8:] == (520, 12345) for c in controls)
+        assert cpu.reg_read(UC_X86_REG_ESP) == stack
+
+    args = (0x5529a0, 512, 0x50000301, 15, 69, 190, 305, 0, 404, 12345)
+    cpu.mem_write(stack-40, struct.pack('<10i', *args))
+    cpu.reg_write(UC_X86_REG_ESP, stack-40)
+    cpu.reg_write(UC_X86_REG_EAX, 5)
+    cpu.emu_start(0x550665, 0x55066a, count=100)
+    assert controls[-1] == args
+    assert cpu.reg_read(UC_X86_REG_ESP) == stack
+    assert fonts == [(1, 987, 48, 321)]*7
 
 
 if __name__ == '__main__':

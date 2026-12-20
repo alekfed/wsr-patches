@@ -89,6 +89,21 @@ def test(source):
                         for state in range(6):
                             pos = 0x17679 + state*29
                             assert game[pos:pos+11:10] == bytes([14, 32])
+                        # Arial Bold in both diagram headings, the company and scale.
+                        for site in (0x54efe9, 0x54f341, 0x54f3b7, 0x61777b):
+                            pos = site - 0x400c00
+                            assert game[pos:pos+3] == bytes.fromhex('6a00bb')
+                        diagram = game[0x54efc0-0x400c00:0x55066a-0x400c00]
+                        assert diagram.count(bytes.fromhex('6801030050')) == 24
+                        assert diagram.count(bytes.fromhex('6801020050')) == 1
+                        assert diagram.count(bytes.fromhex('6801024050')) == 2
+                        assert diagram.startswith(bytes.fromhex('6881024050'))
+                        for index in range(7):
+                            pos = 0x214b7e + index*0x74
+                            assert game[pos:pos+67:33] == bytes([19, 0, 0])
+                        for pos in [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150af3]:
+                            assert game[pos] == (19 if mode == 'light' else 0)
+                        assert game[0x150a7f] == (0 if mode == 'dark' else 15)
                         c = palette.THEMES[mode]
                         # Quote, news, dashboard fields, menu and report use ink.
                         for pos in (0xa184d, 0x5238, 0x5b62, 0x6c26, 0x1588b, 0x17582):
@@ -96,14 +111,14 @@ def test(source):
                         assert game[0x97e6:0x97e9] == bytes.fromhex(c['text'])
                         assert game[0x9460:0x9463] == bytes.fromhex(c['base'])
                         assert expected[0x1aad:0x1ab0] == bytes.fromhex(c['text'])
-                        for offset, role in [(0x35eb80, 'base'), (0x367f18, 'surface')]:
+                        for offset, role in [(0x35ed80, 'base'), (0x368118, 'surface')]:
                             assert game[offset+40:offset+43] == bytes.fromhex(c[role])[::-1]
                         heading = bytes.fromhex('68' + c['heading'] + '00')
                         assert game[0x5300:0x7300].count(heading) == 9
                         assert game[0x6146] == 14  # Ticker
-                        assert bytes.fromhex(c['headline'])[::-1] in game[0x35eba8:0x367f18]
+                        assert bytes.fromhex(c['headline'])[::-1] in game[0x35eda8:0x368118]
                         # Only chart colors may appear across the former photo.
-                        row = 0x367f18 + 40 + 50*2996
+                        row = 0x368118 + 40 + 50*2996
                         allowed = {bytes.fromhex(c[k])[::-1] for k in ('surface','grid','gain','loss')}
                         assert all(game[i:i+3] in allowed for i in range(row, row+570*3, 3))
         # Wine can flush unrelated settings while the launcher waits.

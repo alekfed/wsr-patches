@@ -134,3 +134,85 @@ store_size:
     mov [ebp+0x20], ecx
     mov [ebp+0x1c], edx
     branch 0xe9, 0x6baead-0x6c2bc0, pixel_size
+
+.section .chart6c2c00,"ax"
+# Diagram static controls. Forward the ten arguments, including any click
+# handler, then set the font on the HWND returned by the constructor.
+diagram:
+    .rept 10
+    push dword ptr [esp+40]
+    .endr
+    branch 0xe8, 0x6bae11-0x6c2c00, diagram
+    call bold
+    ret 40
+bold:
+    push eax
+    push eax
+    push 0x30
+    call here
+here:
+    pop ecx
+    mov ecx, [ecx+0x6c4000-0x6c2c3e] # 6c4000: font array (see dashboard_inputs)
+    push dword ptr [ecx]
+    push 1
+    branch 0xe8, 0x6bb36e-0x6c2c00, diagram
+    pop eax
+    ret
+
+.org 0x60
+# The game pads YEAR and dates to fixed columns. Keep the start of
+# each word at its original column (14/3 dialog units per character).
+years:
+    pushad
+    xor edi, edi
+    mov esi, [ebp-0xd0]
+    test esi, esi
+    jz done
+scan:
+    cmp edi, [esi-4]
+    jae done
+    cmp byte ptr [esi+edi], 32
+    ja word_start
+    inc edi
+    jmp scan
+word_start:
+    branch 0xe8, 0x6bf0fb-0x6c2c00, diagram
+    call parent
+parent:
+    pop eax
+    push dword ptr [eax+0x6c3568-0x6c2c85]
+    push 0x208
+    mov edx, esi
+    branch 0xe8, 0x6bf0ac-0x6c2c00, diagram
+    imul eax, edi, 14
+    inc eax
+    xor edx, edx
+    mov ecx, 3
+    div ecx
+    add eax, [ebp-0xa4]
+    push 0
+    push eax
+    lea ecx, [edi+1]
+    xor eax, eax
+letter:
+    inc edi
+    inc eax
+    cmp edi, [esi-4]
+    jae emit
+    cmp byte ptr [esi+edi], 32
+    ja letter
+emit:
+    branch 0xe8, 0x6ba1c9-0x6c2c00, diagram
+    push dword ptr [ebp-0xa8]
+    push 44
+    push 12
+    push 0
+    push 0
+    push 0
+    mov eax, 5
+    branch 0xe8, 0x6bae11-0x6c2c00, diagram
+    call bold
+    jmp scan
+done:
+    popad
+    branch 0xe9, 0x61663c-0x6c2c00, diagram

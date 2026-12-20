@@ -114,6 +114,7 @@ def render(base, options, theme='dark'):
         dashboard_inputs(data)
         themed_text(data)
         apply_palette(data, THEMES[theme])
+        ownership_labels(data, theme)
         standard_buttons(data)
         symbol_border(data)
         monthly_charts(data)
@@ -181,14 +182,19 @@ def monthly_charts(data):
     # Reuse the chart dialog's static-control brush lookup. IDs 0x3000+n
     # select palette slot n. The existing controls still scale with the dialog.
     bias = 0x400c00
+    # Add one file-aligned block in the remaining gap before .data.
+    # Preserve all section RVAs and shift only the raw file positions.
+    require(read32(data, 0x1ac) == 0x2c3000, 'Unexpected data section')
+    data[0x2c2000:0x2c2000] = bytes(512)
+    for field in (0x9c, 0x180, 0x188):
+        write32(data, field, 0x2c1e00)
+    for field in (0x1b4, 0x1dc, 0x204, 0x22c):
+        write32(data, field, read32(data, field) + 512)
     for line in (ASSETS / 'charts.txt').read_text().splitlines():
         address, payload = line.split(maxsplit=1)
         pos = int(address, 16) - bias
         code = bytes.fromhex(payload)
         data[pos:pos+len(code)] = code
-    # Extend virtual text into the remaining reserved skin padding.
-    for field in (0x9c, 0x180):
-        write32(data, field, 0x2c1c00)
     require(data[0x6baea7-bias:0x6baead-bias] == bytes.fromhex('894d2089551c'),
             'Unexpected dialog size conversion')
     for src, dst in [(0x6baea7, 0x6c2bc0),   # grid and wick thickness in pixels
@@ -203,12 +209,16 @@ def monthly_charts(data):
     data[0x614e98-bias] = 0
     data[0x614e9e-bias] = 5
     write32(data, 0x6175f5-bias, 0x3006)  # shadow
+    # Match the year labels (theme ink on the dialog background).
+    for index in range(7):
+        control_colors(data, 0x61577e-bias + index*0x74, 15, 4, 19, 0)
     # Carry the grid to the edge of the plot at both chart sizes.
     write32(data, 0x617591-bias, 640)
     write32(data, 0x6175c6-bias, 333)
-    # Use the skin's 12px Tahoma for quotes and values. The years are
-    # a single space-padded string, so retain fixed pitch with Menlo.
-    for site, slot in [(0x615436, 6), (0x616621, 7), (0x61777b, 6)]:
+    # Draw the space-padded year string in separate Arial Bold controls.
+    struct.pack_into('<Bi', data, 0x6165c9-bias, 0xe9, 0x6c2c60-0x6165ce)
+    # Keep the latest quote in Tahoma. Use Arial Bold for the scale.
+    for site, slot in [(0x615436, 6), (0x61777b, 0)]:
         pos = site-bias
         require(data[pos:pos+3] == b'\x6a\x05\xbb', 'Unexpected chart font')
         data[pos+1] = slot
@@ -227,15 +237,48 @@ def symbol_border(data):
                                + bytes.fromhex('6800020000 50 b009'))
 
 
+def control_colors(data, pos, fg, bg, new_fg, new_bg):
+    # SetTextColor, SetBkColor and the matching static-control brush.
+    for i, old, new, table in [(pos, fg, new_fg, 0x6c3f8c),
+                               (pos+33, bg, new_bg, 0x6c3f8c),
+                               (pos+66, bg, new_bg, 0x6c3f18)]:
+        require(data[i-1:i+6] == struct.pack('<BBBI', 106, old, 187, table),
+                f'Unexpected control color at {i:#x}')
+        data[i] = new
+
+
+def ownership_labels(data, theme):
+    # SS_CENTERIMAGE vertically centers single-line static text. Keep
+    # SS_NOTIFY and the original callbacks on clickable holdings.
+    bias = 0x400c00
+    for site in (0x54efc0, 0x54f318, 0x54f38e):
+        data[site+2-bias] |= 2
+    for site in (0x54f341, 0x54f3b7):
+        require(data[site-bias:site-bias+3] == b'\x6a\x01\xbb', 'Unexpected diagram font')
+        data[site+1-bias] = 0
+    count = 0
+    for site in range(0x54f4b7, 0x550651):
+        pos = site-bias
+        if data[pos:pos+5] not in (bytes.fromhex('6801000050'), bytes.fromhex('6801010050')):
+            continue
+        data[pos+2] |= 2
+        call = site + (17 if site == 0x54f4b7 else 21)
+        require(data[call-bias:call-bias+5] == struct.pack('<Bi', 0xe8, 0x6bae11-call-5),
+                'Unexpected diagram label')
+        struct.pack_into('<Bi', data, call-bias, 0xe8, 0x6c2c00-call-5)
+        count += 1
+    require(count == 25, 'Unexpected diagram label count')
+    # Slot 18 stays pale green in both themes. Slot 12 (company)
+    # changes from deep red in Dawn to bright pink in Moon.
+    for pos in [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150af3]:
+        control_colors(data, pos, 0, 18, 19 if theme == 'light' else 0, 18)
+    control_colors(data, 0x150a7f, 15, 12, 0 if theme == 'dark' else 15, 12)
+
+
 def standard_buttons(data):
     # Match ordinary buttons (14 = action text, 32 = button face).
     for pos, fg, bg in [(0x569e, 1, 10), (0x5712, 15, 4)]:
-        for i, old, new, table in [(pos, fg, 14, 0x6c3f8c),
-                                   (pos+33, bg, 32, 0x6c3f8c),
-                                   (pos+66, bg, 32, 0x6c3f18)]:
-            require(data[i-1:i+6] == struct.pack('<BBBI', 106, old, 187, table),
-                    'Unexpected trading button color')
-            data[i] = new
+        control_colors(data, pos, fg, bg, 14, 32)
 
     # Report control 300 sets two locals in its default and five rating
     # branches. Preserve the rating logic and caption in every branch.

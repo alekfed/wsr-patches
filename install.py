@@ -369,6 +369,33 @@ def plan(files, options, undo=False, theme='dark', switch=False):
             '046dea59b2cbd53d160219d02822bb06b1103017dd026326ff26436a48498a8f': ['skin', 'hotkeys'],
             '8e831d88018774f8e893878f0eff47fa1f2b21f5c356d8607422819e6b612bdf': ['skin', 'icon'],
             '9084bc3fa1b83cccfa4f673bcbef49e4c50d33c9cc6d27ffe982b6aead334119': ['hotkeys', 'skin', 'icon'],
+            # Before ownership diagram and chart scale contrast fixes.
+            '4c5a8939ec6bd1e932e7aacdac082483f3e553f27ac686a96c34090c8ad486e1': ['skin'],
+            '24b8222d1f8e38400a04ae603a16af162da362af9445b0d27dcfa526912cfe8f': ['skin', 'hotkeys'],
+            'a91036e7136f918eb08cac90cd56aad4803ed5c3f4c7cddbbaa37862c55cbc3e': ['skin', 'icon'],
+            '81f681bad1e375d8cfafe8ff89e4501637909e49abd80ad8369804812fe0bc5e': ['hotkeys', 'skin', 'icon'],
+            '95c479e539fe5f0f4b713396ad4312c3163f87e770ea218c9ea6799b565f33fb': ['skin'],
+            '8daa73ca41a87f7e64f566b230d21264679292a8d6eb9f0c51476f47e12adad1': ['skin', 'hotkeys'],
+            '9c129dff2a30383ef559bb027bcb9723991f2413454f98c501f7c1df6267d475': ['skin', 'icon'],
+            '7d2a99dba6519eb150e5d846a87d51842fd65649ab9e7eafa84d0014c0856bc2': ['hotkeys', 'skin', 'icon'],
+            # Contrast update before the Arial Bold label changes.
+            '720b4b293e9681d14de242130d052954ceb08976d4ccdad9d96f12f4657acd23': ['skin'],
+            '5ca856299d7dac8eb9b95cb29db524e722fe197082d56a60bba9c1f9c02c926d': ['skin', 'hotkeys'],
+            '4f3f35fa46316cc23da9d136161e89c05b8d0653796d58c744447d49ab3bedc5': ['skin', 'icon'],
+            '2a8bbd6a184972c2936af7a569748e73694c6f70844021bc996fc8f8e7c0cc5b': ['hotkeys', 'skin', 'icon'],
+            '14c3fc06789f2825b50af50dbff34cc20f9761359e904204e4ddf650442574a2': ['skin'],
+            'af95bcb48cd45f08d0e4defe43d3b63137c85599bb18725525548fffa59e7dd1': ['skin', 'hotkeys'],
+            '6770021c05fc7b732ad8803a56da7bff37011d5dea33b0b2edd2db5bdb9e0cc7': ['skin', 'icon'],
+            'e0c979becf308b2a4ff4f7d433695848198ea842585c97b4489e3dad5b7aea1f': ['hotkeys', 'skin', 'icon'],
+            # Initial Arial Bold charts with double-spaced year labels.
+            'e20d75803886aabc0e11fc8d49b884e1beb42c3f8eb6b0523bb48c25ef6d0636': ['skin'],
+            '00423e1685d6a4f1964ffdac9c68d93b1b816b11437b676412a9510dddb6be8b': ['skin', 'hotkeys'],
+            'c68676d5f92a0370f1d279c9d0212aad82f17d15756653d967e7fe671f92b102': ['skin', 'icon'],
+            'a8e790c5c11716142bbbf8ee7d6413bb6b5a32c9af4b8ca655eb15523b38f497': ['hotkeys', 'skin', 'icon'],
+            'a77fde127063b6269d977b421caef0933dbd52462c5cc96413bea85dc9ad63f1': ['skin'],
+            'd144eccff253aea5080714afb1c5874746492b76e6b10ea7a0cccdfe36e31d7a': ['skin', 'hotkeys'],
+            '412f8614c66fe32c26c67a401e08c60702ea1a3819ac09b3ecedd1282380acd6': ['skin', 'icon'],
+            'dda6fe7aa3b6f1e8c71db2fbfa596c1419b1bf86a377a786f7d97f1e19b2597f': ['hotkeys', 'skin', 'icon'],
         }
         options = legacy.get(digest(before)) or next((opts for opts in (['skin'], ['skin','hotkeys'], ['skin','icon'], list(OPTIONS))
                         for mode in ('dark','light') if engine.render(base, opts, mode) == before), None)
