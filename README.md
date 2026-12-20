@@ -13,6 +13,11 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 
 Select either screenshot to see it at full size.
 
+Both themes use consistent panel padding and button spacing. The balance
+sheet and commodity prices have right-aligned values. Quick Search captions
+and status fields are vertically centered, and the ticker stays on one line.
+These changes are included in the `skin` patch with or without hotkeys.
+
 ## Install
 
 1. Save your game and shut down the selected bottle or Wine prefix.
@@ -151,12 +156,16 @@ Run `python3 test_local.py "/path/to/clean/wsr"` with original WSR.EXE and
 QM.EXE. The tests use temporary directories, exercise all patch combinations,
 simulate a failed write, and check restore and unsupported builds.
 
-To test chart geometry, install the optional Python package `unicorn` and run
-`python3 test_charts.py "/path/to/clean/wsr"`. This emulates the drawing code
-for both themes and chart sizes. The installer itself needs no extra packages.
+For rendering checks, install the optional Python package `unicorn`.
+Run `python3 test_dashboard.py "/path/to/clean/wsr"` to check dashboard
+layout, captions and text placement in both themes with and without hotkeys.
+Run `python3 test_charts.py "/path/to/clean/wsr"` to check both chart sizes
+and themes. The installer itself needs no extra packages.
 
 The engine builds from verified local bytes. The `assets/` directory includes
-assembly for hotkeys, font initialization and monthly charts. Most text
+assembly for hotkeys, font initialization, dashboard text and monthly charts.
+`assets/dashboard.txt` contains the hexadecimal bytes of the `.text` section
+assembled from `assets/dashboard.s`. Most text
 patches list hexadecimal file offsets and replacement bytes. Skin offsets use
 the expanded layout from `engine.skin`. The chart file `assets/charts.txt`
 uses virtual addresses from the section names in `assets/charts.s`. The BGR

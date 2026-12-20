@@ -118,9 +118,161 @@ def render(base, options, theme='dark'):
         standard_buttons(data)
         symbol_border(data)
         monthly_charts(data)
+        dashboard_layout(data, 'hotkeys' in options)
+        dashboard_text(data, 'hotkeys' in options)
     if 'icon' in options:
         icon(data)
     return bytes(data)
+
+
+def dashboard_layout(data, shortcuts):
+    # Captions are length-prefixed as well as NUL-terminated.
+    for pos in (0x2c705c, 0x2c7074, 0x2c708c, 0x2c70a4, 0x2c70b8,
+                0x2c7104, 0x2c711c, 0x2c7134, 0x2c714c):
+        pos += 512  # monthly_charts inserts one block before .data
+        size = read32(data, pos-4)
+        label = data[pos:pos+size].rstrip(b'.')
+        require(0 < len(label) < size < 24, 'Unexpected dashboard label')
+        write32(data, pos-4, len(label))
+        data[pos:pos+size] = label.ljust(size, b'\0')
+
+    def pushes(*args):
+        return b''.join(struct.pack('BB', 106, n) if n < 128 else
+                        struct.pack('<BI', 104, n) for n in args)
+
+    def rect(old, new):
+        before, after = pushes(*old), pushes(*new)
+        start, end = 0x2b00, 0x4e00
+        require(data.count(before, start, end) == 1 and len(before) == len(after),
+                f'Unexpected dashboard rectangle {old}')
+        pos = data.index(before, start, end)
+        data[pos:pos+len(before)] = after
+
+    # The four single-line status fields above the headlines use SS_CENTER.
+    # Add SS_CENTERIMAGE for vertical alignment, retaining Player's SS_NOPREFIX.
+    for x, y, style in [(147,133,0x50400001), (323,133,0x50400001),
+                        (147,148,0x50400001), (323,148,0x50400081)]:
+        rect((x,y,173,15,style), (x,y,173,15,style | 0x200))
+
+    # Quick Search button 132 has room for CRLF in its caption record.
+    # The earnings prefix is followed by either ": " or the release-date
+    # fallback. Keep the word separator only in the latter case.
+    for pos, old, new in [
+            (0x2c75a0, b'List Put and Call Options', b'List Put and\r\nCall Options'),
+            (0x2e2534, b'Next Earnings ', b'Next Earnings'),
+            (0x2e2548, b'Release Date: N/A', b' Release Date: N/A'),
+            (0x2c7090, b'Player:  ', b'Player: '),
+            (0x2d176c, b'Transactions Remaining:  ', b'Transactions Remaining: '),
+            (0x2c70b8, b'Transactions Remaining:  5', b'Transactions Remaining: 5')]:
+        size = max(len(old), len(new)) + 1
+        require(read32(data, pos-4) == len(old) and
+                data[pos:pos+size] == old.ljust(size, b'\0'), 'Unexpected dashboard caption')
+        write32(data, pos-4, len(new))
+        data[pos:pos+size] = new.ljust(size, b'\0')
+
+    # Dialog units. Leave five units inside each frame and three between
+    # buttons. Give the spare vertical space to the button faces.
+    for xs, widths, left in [((152,221,288), (67,64,64), 152),
+                             ((376,445,515), (67,64,59), 373)]:
+        for col, (x, w) in enumerate(zip(xs, widths)):
+            for y, top in [(86,86), (108,107)]:
+                rect((x,y,w,17), (left+69*col,top,66 if col < 2 else 65,18))
+    for x, left in [(600,597), (632,630)]:
+        for y, h, top, height in [(83,22,85,22), (108,17,110,15)]:
+            rect((x,y,29,h), (left,top,30,height))
+    for col, x in enumerate((280,352,424)):
+        for row, y in enumerate((301,332,363)):
+            rect((x,y,69,22), (280+71*col,302+29*row,69 if col == 2 else 68,26))
+    for x, w, left, width in [(505,82,506,81), (590,35,590,34), (628,35,627,34)]:
+        rect((x,149,w,13), (left,148,width,13))
+
+    for y in (207,222,236,251,266):
+        rect((5,y,61,12), (8,y,56,12))
+        rect((67,y,72,12), (67,y,70,12))
+    rect((5,86,135,12), (8,86,129,12))
+    for y in (101,116,130,145):
+        rect((5,y,67,12), (8,y,62,12))
+        if y != 101:
+            rect((73,y,67,12), (73,y,64,12))
+    # Center Controlled By vertically, retaining SS_NOTIFY and SS_NOPREFIX.
+    rect((73,130,64,12,0x50000181), (73,130,64,12,0x50000381))
+    rect((73,101,42,12), (73,101,39,12))
+    rect((117,101,24,14), (115,101,22,12))
+
+    # SS_RIGHT keeps variable-width leading spaces away from the decimal
+    # column. Preserve SS_NOTIFY for the clickable quotes.
+    # Hotkeys extend the captions with shortcut numbers.
+    fields = [(87,57), (225,38)] if shortcuts else [(80,72), (219,43)]
+    labels = ([(8,(77,)*5), (148,(75,)*5)] if shortcuts else
+              [(11,(67,56,64,64,61)), (157,(61,)*5)])
+    for row, y in enumerate(range(302, 375, 18)):
+        for (x,w), (left,width) in zip(fields, [(87,57), (225,37)]):
+            rect((x,y,w,12,0x50000100), (left,y,width,12,0x50000102))
+        for (x,widths), (left,width) in zip(labels, [(8,77), (148,75)]):
+            rect((x,y+3,widths[row],12), (left,y,width,12))
+
+    if not shortcuts:
+        # The hotkey patch already left-aligns Prime Rate.
+        rect((148,302,75,12,0x50000001), (148,302,75,12,0x50000000))
+
+    # SS_LEFTNOWORDWRAP | SS_CENTERIMAGE keeps scrolling quotes on one
+    # centered line. Keep SS_NOPREFIX so ampersands display literally.
+    rect((193,263,303,13,0x80), (193,263,303,13,0x28c))
+
+    # Inset the news list inside a separate transparent SS_ETCHEDFRAME.
+    # The list keeps its original ID, selection behavior and scrollbar.
+    rect((147,184,349,72), (152,187,339,66))
+    require(data[0x4d03:0x4d08] == pushes(512), 'Unexpected news edge')
+    write32(data, 0x4d04, 0)  # remove WS_EX_CLIENTEDGE, retain PUSH imm32
+
+    # Before pushing list ID 205, duplicate the parent handle and create
+    # a noninteractive static frame with empty class and title strings.
+    site, frame = 0x4cdc, 0x2c2100
+    code = bytearray.fromhex('ff3424 6aff')  # push [esp], IDC_STATIC
+    def branch(op, target):
+        code.extend(struct.pack('<Bi', op, target - (frame+len(code)+5)))
+    for _ in range(2):
+        branch(0xe8, 0x6bf0fb-0x400c00)
+    code.extend(pushes(0,147,184,349,72,0x50000012,0,0))
+    code.extend(bytes.fromhex('b805000000'))  # static control
+    branch(0xe8, 0x6bae11-0x400c00)
+    code.extend(pushes(205))
+    branch(0xe9, site+5)
+    require(data[site:site+5] == pushes(205) and
+            data[frame:frame+len(code)] == bytes(len(code)), 'Unexpected news layout')
+    data[site:site+5] = struct.pack('<Bi', 0xe9, frame-site-5)
+    data[frame:frame+len(code)] = code
+
+
+def dashboard_text(data, shortcuts):
+    # Add GDI32.OffsetViewportOrgEx without moving any existing IAT slot.
+    # Make room for the descriptors by moving the first two name tables
+    # to the padding used by the hotkey installer's descriptor copy.
+    link = read32(data, 0x1dc)
+    directory = link + read32(data, 0x100) - 0x360000
+    entries = data[directory:directory + (13 if shortcuts else 12)*20]
+    require(entries[:240] == data[link:link+240] and
+            data[link+0x104:link+0x1cc] == data[link+0x3f0:link+0x4b8] and
+            data[link+0x13d0:link+0x1400] == bytes(48), 'Unexpected dashboard imports')
+    data[link+0x1294:link+0x135c] = data[link+0x104:link+0x1cc]
+    write32(entries, 0, 0x361294)
+    write32(entries, 20, 0x3612a0)
+    entries += struct.pack('<5I', 0x3613d0, 0, 0, 0x3606ea, 0x3613d8) + bytes(20)
+    data[link:link+len(entries)] = entries
+    thunks = struct.pack('<4I', 0x3613e0, 0, 0x3613e0, 0) + b'\0\0OffsetViewportOrgEx\0'
+    data[link+0x13d0:link+0x13d0+len(thunks)] = thunks
+    write32(data, 0x100, 0x360000)
+    write32(data, 0x104, len(entries))
+    write32(data, 0x1d0, 0x1400)
+
+    # Keep the existing handler's brush and return path for every control.
+    site, target = 0x83f0, 0x2c2140
+    code = bytes.fromhex((ASSETS / 'dashboard.txt').read_text())
+    require(data[site:site+5] == bytes.fromhex('e9a8060000') and
+            target+len(code) <= 0x2c2200 and
+            data[target:target+len(code)] == bytes(len(code)), 'Unexpected dashboard paint code')
+    data[target:target+len(code)] = code
+    struct.pack_into('<Bi', data, site, 0xe9, target-site-5)
 
 
 def dashboard_inputs(data):

@@ -1,0 +1,99 @@
+"""Verify dashboard control geometry with Unicorn and a local retail copy."""
+from pathlib import Path
+import struct
+import sys
+
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EAX
+
+import engine
+
+
+def check_dashboard(game):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, 0x500000)
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
+    stack = 0x800000
+    cpu.reg_write(UC_X86_REG_EBP, 0x810000)
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.mem_write(0x6c3530, struct.pack('<I', 12345))
+    controls = []
+
+    def capture(machine, address, size, context):
+        args = machine.mem_read(machine.reg_read(UC_X86_REG_ESP)+4, 40)
+        proc, edge, style, h, w, y, x, unused, cid, parent = struct.unpack('<10i', args)
+        assert parent == 12345 and edge == 0
+        controls.append((machine.reg_read(UC_X86_REG_EAX), cid, x, y, w, h, style))
+
+    # Stub control creation and run through both calls up to news setup.
+    cpu.mem_write(0x6bae11, bytes.fromhex('c22800'))
+    cpu.hook_add(UC_HOOK_CODE, capture, begin=0x6bae11, end=0x6bae11)
+    cpu.emu_start(0x4058d0, 0x405914, count=150)
+    assert cpu.reg_read(UC_X86_REG_ESP) == stack
+    assert controls == [(5, -1, 147, 184, 349, 72, 0x50000012),
+                        (16, 205, 152, 187, 339, 66, 0x50200101)]
+    for y in range(302, 375, 18):
+        for x, width in [(87, 57), (225, 37)]:
+            pattern = struct.pack('<BI', 104, x) if x > 127 else bytes([106, x])
+            pattern += struct.pack('<BIBBBBBI', 104, y, 106, width, 106, 12, 104, 0x50000102)
+            assert game.count(pattern) == 1
+
+    assert engine.read32(game, 0x478b-0xc00) == 0x50000381
+    for pos in (0x2b6f, 0x2c3a, 0x2d03, 0x2d7d):
+        assert engine.read32(game, pos+18) == (0x50400281 if pos == 0x2c3a else 0x50400201)
+
+    def caption(pos):
+        return game[pos:pos+engine.read32(game, pos-4)]
+
+    assert caption(0x2c75a0) == b'List Put and\r\nCall Options'
+    # Ticker 123: single line, vertical centering, literal ampersands.
+    assert engine.read32(game, 0x4df3) == 0x28c
+    prefix = caption(0x2e2534)
+    assert prefix + caption(0x2d0d08) == b'Next Earnings: '
+    assert prefix + caption(0x2e2548) == b'Next Earnings Release Date: N/A'
+    assert caption(0x2c7090) == b'Player: '
+    assert caption(0x2d176c) == b'Transactions Remaining: '
+    fills = []
+    def fill(machine, address, size, context):
+        args = machine.mem_read(machine.reg_read(UC_X86_REG_ESP)+12, 4)
+        fills.append(struct.unpack('<I', args)[0])
+
+    # Simulate the Win32 calls made on return from WM_CTLCOLORSTATIC.
+    offsets = []
+    def viewport(machine, address, size, context):
+        args = machine.mem_read(machine.reg_read(UC_X86_REG_ESP)+4, 16)
+        offsets.append(struct.unpack('<4i', args))
+
+    for slot, stub, cleanup in [(0x7605fc, 0x820000, 4), (0x7605f0, 0x820010, 8),
+                                (0x7605ec, 0x820020, 12), (0x7613d8, 0x820030, 16)]:
+        cpu.mem_write(slot, struct.pack('<I', stub))
+        cpu.mem_write(stub, struct.pack('<BH', 0xc2, cleanup))
+    cpu.hook_add(UC_HOOK_CODE, viewport, begin=0x820030, end=0x820030)
+    cpu.hook_add(UC_HOOK_CODE, fill, begin=0x820020, end=0x820020)
+    cpu.mem_write(0x760614, struct.pack('<I', 0x820040))
+    cpu.mem_write(0x820040, bytes.fromhex('b8 7b000000 c20400'))  # face brush 123
+    buttons = {125,126,127,128,129,130,131,132,134}
+    amounts = {208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
+    for cid in buttons | amounts | {1, 133, 205, 951}:
+        for brush in (0, 321):
+            cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
+            cpu.mem_write(0x810000-0x88, struct.pack('<I', brush))
+            cpu.reg_write(UC_X86_REG_EAX, cid)
+            offsets.clear()
+            fills.clear()
+            cpu.emu_start(0x408ff0, 0x40969d, count=120)
+            assert cpu.reg_read(UC_X86_REG_ESP) == stack
+            if cid in {208,211,214,217,218}:
+                assert fills == [123]
+            else:
+                assert fills == ([brush] if brush and cid in buttons | amounts else [])
+            expected = (0, 3) if cid in buttons else (-3, 0)
+            assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
+
+
+if __name__ == '__main__':
+    base = (Path(sys.argv[1]) / 'WSR.EXE').read_bytes()
+    for theme in engine.THEMES:
+        for options in (['skin'], ['skin', 'hotkeys', 'icon']):
+            check_dashboard(engine.render(base, options, theme))
+    print('Passed dashboard news, commodity layout and text offset checks.')
