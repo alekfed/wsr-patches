@@ -57,7 +57,7 @@ A neutral mark indicates the first month of available history, a month after
 a gap, or no visible change at the current scale.
 
 Wicks and horizontal gridlines stay one pixel thick. Both axes use 12px Arial
-Bold. Each year starts at its original column. The latest quote uses 12px
+Bold. Each year is centered under its long tick. The latest quote uses 12px
 Tahoma. The ownership diagram uses vertically centered Arial Bold labels.
 
 ## Follow macOS appearance at launch

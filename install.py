@@ -396,6 +396,15 @@ def plan(files, options, undo=False, theme='dark', switch=False):
             'd144eccff253aea5080714afb1c5874746492b76e6b10ea7a0cccdfe36e31d7a': ['skin', 'hotkeys'],
             '412f8614c66fe32c26c67a401e08c60702ea1a3819ac09b3ecedd1282380acd6': ['skin', 'icon'],
             'dda6fe7aa3b6f1e8c71db2fbfa596c1419b1bf86a377a786f7d97f1e19b2597f': ['hotkeys', 'skin', 'icon'],
+            # Before year labels were anchored to chart ticks.
+            '391e4ff62590d22a0091e9b31b61a5680a8770a926c9b8d4acf37bdb5a937052': ['skin'],
+            '218247e21d3eb0b4d6f30f4130a69a79555b19762ec32523d18676693ec4d99c': ['skin', 'hotkeys'],
+            '0627b02fb56662d56a348d27d2083a6d356614565b4fd75f8fc000b894bf5745': ['skin', 'icon'],
+            '9832b6b693d41a3046f48bdd089352da50698e391bed4bdefa4140dd10bad2fa': ['hotkeys', 'skin', 'icon'],
+            '1c25a804abe8baff144ac5390c6d73e050673b4e012d1aa5f0498f0f4a655e1a': ['skin'],
+            '094e9bdd8135813ec892fdadce3a2673b84726f43d1cb1c236bb390e786aad2f': ['skin', 'hotkeys'],
+            '8e7050baaf83531888bc3b787c2abadc59e7efe72edab4eec8be8f31e8979a86': ['skin', 'icon'],
+            '42233bb3a69a4b292c9ed645aa0438c0c484750972d254e86c25ef596ebb2de1': ['hotkeys', 'skin', 'icon'],
         }
         options = legacy.get(digest(before)) or next((opts for opts in (['skin'], ['skin','hotkeys'], ['skin','icon'], list(OPTIONS))
                         for mode in ('dark','light') if engine.render(base, opts, mode) == before), None)

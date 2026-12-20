@@ -160,59 +160,47 @@ here:
     ret
 
 .org 0x60
-# The game pads YEAR and dates to fixed columns. Keep the start of
-# each word at its original column (14/3 dialog units per character).
-years:
+# The annual tick constructor has its arguments on the stack.
+annual_tick:
+    branch 0xe8, 0x6bae11-0x6c2c00, diagram
     pushad
-    xor edi, edi
-    mov esi, [ebp-0xd0]
-    test esi, esi
-    jz done
-scan:
-    cmp edi, [esi-4]
+    # The 21st quarter is a trailing boundary beyond the five years.
+    mov eax, 21
+    sub eax, [ebp-0x9c]
+    shr eax, 2
+    cmp eax, 5
     jae done
-    cmp byte ptr [esi+edi], 32
-    ja word_start
-    inc edi
-    jmp scan
-word_start:
-    branch 0xe8, 0x6bf0fb-0x6c2c00, diagram
-    call parent
-parent:
-    pop eax
-    push dword ptr [eax+0x6c3568-0x6c2c85]
-    push 0x208
-    mov edx, esi
-    branch 0xe8, 0x6bf0ac-0x6c2c00, diagram
-    imul eax, edi, 14
+    # The original five year substitutions leave current year - 5.
+    add eax, [ebp-0x8c]
     inc eax
-    xor edx, edx
-    mov ecx, 3
-    div ecx
-    add eax, [ebp-0xa4]
-    push 0
     push eax
-    lea ecx, [edi+1]
-    xor eax, eax
-letter:
-    inc edi
-    inc eax
-    cmp edi, [esi-4]
-    jae emit
-    cmp byte ptr [esi+edi], 32
-    ja letter
-emit:
-    branch 0xe8, 0x6ba1c9-0x6c2c00, diagram
-    push dword ptr [ebp-0xa8]
-    push 44
-    push 12
+    fild dword ptr [esp]
+    pop eax
+    branch 0xe8, 0x6bf0fb-0x6c2c00, diagram
+    call dialog
+dialog:
+    pop eax
+    .set dialog_offset, 0x6c3568-0x6c2c00-(dialog-diagram)
+    push dword ptr [eax+dialog_offset]
+    push 0x208
+    branch 0xe8, 0x6bd503-0x6c2c00, diagram
+    branch 0xe8, 0x6bd16f-0x6c2c00, diagram
     push 0
+    # Center a 40-unit SS_CENTER label on the two-unit tick.
+    mov eax, [ebp-0xa4]
+    sub eax, 19
+    push eax
+    mov eax, [ebp-0xa8]
+    add eax, 7
+    push eax
+    push 40
+    push 12
+    push 1
     push 0
     push 0
     mov eax, 5
     branch 0xe8, 0x6bae11-0x6c2c00, diagram
     call bold
-    jmp scan
 done:
     popad
-    branch 0xe9, 0x61663c-0x6c2c00, diagram
+    branch 0xe9, 0x616765-0x6c2c00, diagram

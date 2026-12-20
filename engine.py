@@ -215,8 +215,12 @@ def monthly_charts(data):
     # Carry the grid to the edge of the plot at both chart sizes.
     write32(data, 0x617591-bias, 640)
     write32(data, 0x6175c6-bias, 333)
-    # Draw the space-padded year string in separate Arial Bold controls.
-    struct.pack_into('<Bi', data, 0x6165c9-bias, 0xe9, 0x6c2c60-0x6165ce)
+    # Skip the padded YEAR string. Label each annual tick as it is drawn.
+    # Include the compact chart's December tick at x=20.
+    require(data[0x6166b9-bias] == 20, 'Unexpected chart tick limit')
+    data[0x6166b9-bias] = 19
+    struct.pack_into('<Bi', data, 0x616760-bias, 0xe9, 0x6c2c60-0x616765)
+    struct.pack_into('<Bi', data, 0x6165c9-bias, 0xe9, 0x61663c-0x6165ce)
     # Keep the latest quote in Tahoma. Use Arial Bold for the scale.
     for site, slot in [(0x615436, 6), (0x61777b, 0)]:
         pos = site-bias

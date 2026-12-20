@@ -82,15 +82,13 @@ def test_chart(game):
 
 
     # Exercise the actual label wrappers with stand-ins for the runtime
-    # substring allocator, static constructor and WM_SETFONT.
+    # number formatter, static constructor and WM_SETFONT.
     cpu.hook_del(capture_hook)
     labels, fonts = [], []
     def label_call(machine, address, size, context):
         sp = machine.reg_read(UC_X86_REG_ESP)
-        if address == 0x6ba1c9:
-            start = machine.reg_read(UC_X86_REG_ECX) - 1
-            length = machine.reg_read(UC_X86_REG_EAX)
-            labels.append(line[start:start+length])
+        if address == 0x6bd16f:
+            labels.append(struct.unpack('<i', machine.mem_read(0x840000, 4))[0])
         elif address == 0x6bb36e:
             fonts.append(struct.unpack('<4i', machine.mem_read(sp+4, 16)))
         else:
@@ -98,26 +96,34 @@ def test_chart(game):
             machine.reg_write(UC_X86_REG_EAX, 321)
             put(frame-0x78, -0x400)
 
-    for addr, stub in [(0x6ba1c9, 'c3'), (0x6bb36e, 'c21000'), (0x6bae11, 'c22800')]:
+    for addr, stub in [(0x6bd16f, 'c3'), (0x6bb36e, 'c21000'), (0x6bae11, 'c22800')]:
         cpu.mem_write(addr, bytes.fromhex(stub))
         cpu.hook_add(UC_HOOK_CODE, label_call, begin=addr, end=addr)
     put(0x6c4000, 0x820000)
     put(0x820000, 987)
-    for left, gap in [(24, 20), (13, 8)]:
-        line = b'YEAR' + b' '*gap + b'2027' + b' '*gap + b'2028  '
-        put(frame-0xd0, 0x830000)
-        put(0x82fffc, len(line))
-        cpu.mem_write(0x830000, line)
-        put(frame-0xa4, left)
-        put(frame-0xa8, 178)
-        put(frame-0x78, -0x400)
-        controls.clear()
-        labels.clear()
-        cpu.emu_start(0x6165c9, 0x61663c, count=1000)
-        assert labels == [b'YEAR', b'2027', b'2028']
-        assert [c[6] for c in controls] == [left + n*(112 if left == 24 else 56) for n in range(3)]
-        assert all(c[8:] == (520, 12345) for c in controls)
-        assert cpu.reg_read(UC_X86_REG_ESP) == stack
+    # FISTP captures the actual year passed to the game's number formatter.
+    cpu.mem_write(0x6bd503, bytes.fromhex('db1d00008400c3'))
+    for size, step in [(1, 10), (2, 5)]:
+        put(0x6c3a3c, size)
+        for month in range(12):
+            put(0x6c3bf4, month//3 + 1)
+            put(frame-0x94, -(month % 3)*step)
+            put(frame-0x8c, 2028-5)
+            put(frame-0x78, -0x400)
+            controls.clear()
+            labels.clear()
+            fonts.clear()
+            cpu.emu_start(0x6165c9, 0x6167a9, count=5000)
+            ticks = [c for c in controls if c[8] == 0x212]
+            dates = [c for c in controls if c[8] == 0x208]
+            assert labels == list(range(2024, 2029)), (size, month, labels)
+            assert len(dates) == 5
+            assert all(c[2] == 1 and c[9] == 12345 for c in dates)
+            assert [c[6]+c[4]//2 for c in dates] == [t[6]+1 for t in ticks[:5]]
+            assert [c[6] for c in dates] == [
+                (50 if size == 1 else 30) + (9-month+12*n)*step-19 for n in range(5)]
+            assert cpu.reg_read(UC_X86_REG_ESP) == stack
+            assert fonts == [(1, 987, 48, 321)]*5
 
     args = (0x5529a0, 512, 0x50000301, 15, 69, 190, 305, 0, 404, 12345)
     cpu.mem_write(stack-40, struct.pack('<10i', *args))
@@ -126,11 +132,11 @@ def test_chart(game):
     cpu.emu_start(0x550665, 0x55066a, count=100)
     assert controls[-1] == args
     assert cpu.reg_read(UC_X86_REG_ESP) == stack
-    assert fonts == [(1, 987, 48, 321)]*7
+    assert fonts == [(1, 987, 48, 321)]*6
 
 
 if __name__ == '__main__':
     base = (Path(sys.argv[1]) / 'WSR.EXE').read_bytes()
     for theme in engine.THEMES:
         test_chart(engine.render(base, ['skin', 'hotkeys', 'icon'], theme))
-    print('Passed wick and grid sizing, both themes and sizes, gap, rise, fall and flat candles.')
+    print('Passed annual tick alignment in all months, wick and grid sizing, both themes and sizes, gap, rise, fall and flat candles.')
