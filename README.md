@@ -11,7 +11,9 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 | --- | --- |
 | [![Trading desk in Rosé Pine Moon](screenshots/moon.png)](screenshots/moon.png) | [![Trading desk in Rosé Pine Dawn](screenshots/dawn.png)](screenshots/dawn.png) |
 
-Select either screenshot to see it at full size.
+Select either screenshot to see it at full size. With hotkeys enabled, press the
+underlined letter on any of the nine [Quick Search buttons](HOTKEYS.md#quick-search)
+while the cursor is outside a text field.
 
 Both themes use consistent panel padding and button spacing. The balance
 sheet and commodity prices have right-aligned values. Quick Search captions

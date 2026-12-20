@@ -6,6 +6,8 @@ import sys
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EAX
 
+from unicorn.x86_const import UC_X86_REG_ESI, UC_X86_REG_EBX
+
 import engine
 
 
@@ -43,6 +45,7 @@ def check_dashboard(game):
         assert engine.read32(game, pos+18) == (0x50400281 if pos == 0x2c3a else 0x50400201)
 
     def caption(pos):
+        pos += engine.read32(game, 0x1b4) - 0x2c2200
         return game[pos:pos+engine.read32(game, pos-4)]
 
     assert caption(0x2c75a0) == b'List Put and\r\nCall Options'
@@ -91,9 +94,49 @@ def check_dashboard(game):
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
 
 
+def check_quick_search(game):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, 0x500000)
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
+    cpu.mem_write(0x6c3530, struct.pack('<I', 1))
+    commands = []
+
+    def api(machine, address, size, context):
+        stack = machine.reg_read(UC_X86_REG_ESP)
+        args = struct.unpack('<4I', machine.mem_read(stack+4, 16))
+        if address == 0x770660 and args[1] == 0x111:
+            commands.append(args)
+        result = {0x770600: 1000+args[1], 0x770604: 1, 0x770618: 0x10000000,
+                  0x770660: flags, 0x770664: 0, 0x7705fc: 2}
+        machine.reg_write(UC_X86_REG_EAX, result[address])
+
+    for offset, argc in [(0x600,2), (0x604,0), (0x618,2), (0x660,4), (0x664,1), (0x5fc,1)]:
+        cpu.mem_write(0x760000+offset, struct.pack('<I', 0x770000+offset))
+        cpu.mem_write(0x770000+offset, struct.pack('<BH', 194, 4*argc))
+    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x771000)
+    for key, cid, operand in zip(b'RXUVTQASY', [130,128,125,131,132,126,127,129,134],
+            [0x475f,0x46ef,0x45a5,0x483f,0x48af,0x4612,0x467f,0x47cf,0x491f]):
+        pos = engine.read32(game, operand) - 0x400c00
+        label = game[pos:pos+engine.read32(game, pos-4)]
+        assert label.count(b'&') == label.count(b'\r\n') == 1
+        assert label.upper().split(b'&')[1][0] == key
+        for site, end in [(0x6bacba,0x6bacd7), (0x6bc2f5,0x6bc2fa)]:
+            for flags, repeat in [(0,0), (128,0), (0,1)]:
+                commands.clear()
+                cpu.reg_write(UC_X86_REG_ESP, 0x800000)
+                cpu.reg_write(UC_X86_REG_ESI, 0x780000)
+                cpu.reg_write(UC_X86_REG_EBX, 0x790000)
+                cpu.mem_write(0x780000, struct.pack('<4I', 1002,0x100,key,repeat<<30))
+                cpu.emu_start(site, end, count=500)
+                assert commands == ([] if flags or repeat else [(1,273,cid,1000+cid)])
+                assert cpu.reg_read(UC_X86_REG_ESP) == 0x800000
+
+
 if __name__ == '__main__':
     base = (Path(sys.argv[1]) / 'WSR.EXE').read_bytes()
+    check_quick_search(engine.render(base, ['hotkeys']))
     for theme in engine.THEMES:
+        check_quick_search(engine.render(base, ['hotkeys','skin','icon'], theme))
         for options in (['skin'], ['skin', 'hotkeys', 'icon']):
             check_dashboard(engine.render(base, options, theme))
     print('Passed dashboard news, commodity layout and text offset checks.')

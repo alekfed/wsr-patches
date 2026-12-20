@@ -19,6 +19,16 @@ Use plain keys outside text fields. Ctrl and Shift combinations may also trigger
 
 Tab and Shift+Tab replace dashboard focus traversal. They start from the active company, skip empty slots, and wrap at either end. If the company is absent, Tab starts at the first quote and Shift+Tab at the last. Tap once per row outside text fields and dropdowns.
 
+## Quick Search
+
+Press the underlined letter outside text fields. The table follows the dashboard layout.
+
+| Left | Middle | Right |
+| --- | --- | --- |
+| **R**esearch Report | E**x**amine Portfolio | List F**u**tures Contracts |
+| **V**iew Financial Profile | List Pu**t** and Call Options | Recall DB **Q**uery List |
+| E**a**rnings Report | List **S**hareholders | M**y** Corporations |
+
 ## Dashboard charts
 
 Use the top number row outside text fields. The underlined digit in parentheses opens the chart. Each pair follows one dashboard row from left to right.

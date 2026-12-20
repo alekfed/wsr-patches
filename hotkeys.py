@@ -169,3 +169,61 @@ def apply(base):
     for addr,entry,old in [(0x6bacba,0,'8b4b20e318'),(0x6bc2f5,16,'b920000000')]:
         edit(addr-0x400c00,bytes.fromhex(old),struct.pack('<Bi',232,0x6c2135+entry-addr-5))
     return bytes(patched)
+
+
+def quick_search(data):
+    """Extend the existing dashboard lookup after any skin layout changes."""
+    # Dashboard caption operands, control IDs and explicit two-line labels.
+    buttons = [
+        (0x475f, 130, b'&Research\r\nReport'),
+        (0x46ef, 128, b'E&xamine\r\nPortfolio'),
+        (0x45a5, 125, b'List F&utures\r\nContracts'),
+        (0x483f, 131, b'&View Financial\r\nProfile'),
+        (0x48af, 132, b'List Pu&t and\r\nCall Options'),
+        (0x4612, 126, b'Recall DB\r\n&Query List'),
+        (0x467f, 127, b'E&arnings\r\nReport'),
+        (0x47cf, 129, b'List\r\n&Shareholders'),
+        (0x491f, 134, b'M&y\r\nCorporations'),
+    ]
+    def read(pos):
+        return struct.unpack_from('<I', data, pos)[0]
+
+    def write(pos, value):
+        struct.pack_into('<I', data, pos, value)
+
+    # The lookup pops its CALL return address as the table pointer. Move
+    # the CALL and table together and adjust the relative USER32 base.
+    start = read(0x1b4)
+    table = 0x2c1535 + 43
+    lookup = table + 63
+    keys = data[table:table+21]
+    if keys != b'1234567890KBFMOIH DN\t' or data[lookup:lookup+3] != b'\x5f\x8d\xaf':
+        raise ValueError('Unexpected dashboard lookup')
+    extra = bytes(label.split(b'&')[1].upper()[0] for _, _, label in buttons)
+    # REPNE SCASB leaves the remaining count as the reverse control index.
+    block = bytearray(struct.pack('<Bi', 0xe8, lookup-start-5))
+    block += keys + extra
+    block += b''.join(struct.pack('<H', cid) for _, cid, _ in reversed(buttons))
+    block += data[table+21:lookup]
+    data[table-5:lookup] = struct.pack('<Bi', 0xe9, start-table) + bytes(63)
+    write(lookup+3, 0x760600-(0x400c00+start+5))
+    count = data.index(b'\x6a\x15\x59\xfc\xf2\xae', lookup, lookup+32)
+    data[count+1] = len(keys) + len(extra)
+
+    for ref, cid, label in buttons:
+        push = bytes([106, cid]) if cid < 128 else struct.pack('<BI', 104, cid)
+        if data[ref-len(push)-1:ref] != push + b'\xba':
+            raise ValueError('Unexpected Quick Search control')
+        block += bytes(-len(block) % 4)
+        write(ref, 0x400c00 + start + len(block) + 4)
+        block += struct.pack('<I', len(label)) + label + b'\0'
+
+    # One file-aligned block fits before .data without moving any RVA.
+    size = start + 512 - 0x400
+    if len(block) > 512 or size + 0x1000 > read(0x1ac):
+        raise ValueError('Insufficient Quick Search space')
+    data[start:start] = block.ljust(512, b'\0')
+    for field in (0x9c, 0x180, 0x188):
+        write(field, size)
+    for field in (0x1b4, 0x1dc, 0x204, 0x22c):
+        write(field, read(field) + 512)

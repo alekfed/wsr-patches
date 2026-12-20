@@ -111,14 +111,16 @@ def test(source):
                         assert game[0x97e6:0x97e9] == bytes.fromhex(c['text'])
                         assert game[0x9460:0x9463] == bytes.fromhex(c['base'])
                         assert expected[0x1aad:0x1ab0] == bytes.fromhex(c['text'])
-                        for offset, role in [(0x35ed80, 'base'), (0x368118, 'surface')]:
+                        resources = engine.read32(game, 0x204)
+                        headline, banner = resources + 0x180, resources + 0x9518
+                        for offset, role in [(headline, 'base'), (banner, 'surface')]:
                             assert game[offset+40:offset+43] == bytes.fromhex(c[role])[::-1]
                         heading = bytes.fromhex('68' + c['heading'] + '00')
                         assert game[0x5300:0x7300].count(heading) == 9
                         assert game[0x6146] == 14  # Ticker
-                        assert bytes.fromhex(c['headline'])[::-1] in game[0x35eda8:0x368118]
+                        assert bytes.fromhex(c['headline'])[::-1] in game[headline+40:banner]
                         # Only chart colors may appear across the former photo.
-                        row = 0x368118 + 40 + 50*2996
+                        row = banner + 40 + 50*2996
                         allowed = {bytes.fromhex(c[k])[::-1] for k in ('surface','grid','gain','loss')}
                         assert all(game[i:i+3] in allowed for i in range(row, row+570*3, 3))
         # Wine can flush unrelated settings while the launcher waits.

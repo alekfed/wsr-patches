@@ -249,7 +249,7 @@ def plan(files, options, undo=False, theme='dark', switch=False):
 
     before = current('game')
     base = initial('game') if 'game' in first else before
-    if digest(base) == engine.KEYS:
+    if digest(base) in (engine.KEYS, engine.LEGACY_KEYS):
         base = read(exe.with_name('WSR.EXE.pre-hotkeys'))
     require(digest(base) == engine.ORIGINAL, 'Unsupported build. Expected the original retail WSR 9.85.')
     if switch:
@@ -257,6 +257,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Before Quick Search gained keyboard shortcuts.
+            'de4a33367731326e80f089bc2b0db4666c0210234ad9929fccf8ed9875b73fea': ['skin', 'hotkeys'],
+            'ecdc71dfcc427ab0842eda6440c4312816a7551a7aac57f93157ac548d2aea33': ['skin', 'hotkeys'],
+            '4ba998e7fdabfcb7eef0ef5330a3e05e644aa68470406288c4d33aef12fcd8e8': ['skin', 'hotkeys', 'icon'],
+            '130f144cc9274f8cc1fc87fb46f67540ab07c4879d9f950b113683c0a0cdc9e4': ['skin', 'hotkeys', 'icon'],
             # Before the stock symbol field gained a client edge.
             '4608d424b700735e12419b5d9f3a70a9ba16d107457679e90e305084f26515c8': ['skin'],
             'dcff13313aba0c3c1af5a2d375a9dc818b8321076da291fb55001ca91d523af9': ['skin'],

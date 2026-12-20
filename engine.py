@@ -7,7 +7,8 @@ from palette import THEMES
 
 ASSETS = Path(__file__).resolve().parent / 'assets'
 ORIGINAL = '20b887637fb15c9eca1b516812dd81552aad12c080e4d88328ab54a41cceeba4'
-KEYS = '784d17a1a72f1e2a58bf873bfa2e91a55d4db35ee39d952a493f1b0e3f9794b0'
+KEYS = '42ae607fa3abe10d2052d9a4ed2e09f3852b1de61b0610ce558fe9198e4b0958'
+LEGACY_KEYS = '784d17a1a72f1e2a58bf873bfa2e91a55d4db35ee39d952a493f1b0e3f9794b0'
 ATLAS = '880a88ae4e03af765beaf296100a52c424ef1d98f94fa017ae9576659b2722d7'
 QM = '8460fed180fbbb5589a81f68c9d2e15678d9db343401f91588ebb2e86179fcdc'
 DARK_QM = '41605efb853ddae2a4dd89b52225d2da227818c04329cbc7112ab30628e718e5'
@@ -97,7 +98,7 @@ def render(base, options, theme='dark'):
     require(digest(base) == ORIGINAL, 'Unsupported WSR.EXE')
     data = bytearray(hotkeys.apply(base) if 'hotkeys' in options else base)
     if 'hotkeys' in options:
-        require(digest(data) == KEYS, 'Hotkeys failed verification')
+        require(digest(data) == LEGACY_KEYS, 'Hotkeys failed verification')
     if 'skin' in options:
         skin(data)
         if 'hotkeys' in options:
@@ -120,6 +121,8 @@ def render(base, options, theme='dark'):
         monthly_charts(data)
         dashboard_layout(data, 'hotkeys' in options)
         dashboard_text(data, 'hotkeys' in options)
+    if 'hotkeys' in options:
+        hotkeys.quick_search(data)
     if 'icon' in options:
         icon(data)
     return bytes(data)
