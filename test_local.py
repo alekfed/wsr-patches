@@ -76,6 +76,14 @@ def test(source):
                             engine.icon(expected, helper=True)
                         assert helper.read_bytes() == expected
                         game = exe.read_bytes()
+                        assert game[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b00')
+                        assert game[0x2c1e23:0x2c1e26] == bytes([202, 234, 0])
+                        assert engine.read32(game, 0x2c1d06) == 2**32 - 12
+                        for site in (0x4d2d, 0x1546d, 0x18be9):
+                            assert game[site] == 8
+                        for font in (0x2c1d06, 0x2c1ec0):
+                            assert game[font+28:font+34] == b'Arial\0'
+                            assert engine.read32(game, font+16) == 700
                         for pos in (0x569e, 0x5712):
                             assert game[pos:pos+67:33] == bytes([14, 32, 32])
                         for state in range(6):

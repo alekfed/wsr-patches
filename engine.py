@@ -102,6 +102,16 @@ def render(base, options, theme='dark'):
         skin(data)
         if 'hotkeys' in options:
             require(digest(data) == ATLAS, 'Skin differs from Atlas')
+        # Slot 8 supplies news, notes and stock prompts. Match slot 0
+        # without changing the height, face or fallback stock font.
+        require(data[0x2c1edc:0x2c1ee2] == b'Arial\0' and
+                read32(data, 0x2c1ed0) == 400, 'Unexpected Arial descriptor')
+        write32(data, 0x2c1ed0, 700)
+        # Dashboard labels and values previously used slot 6 (Tahoma).
+        require(data[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b18'),
+                'Unexpected dashboard font lookup')
+        data[0x2c1dc4] = 0
+        dashboard_inputs(data)
         themed_text(data)
         apply_palette(data, THEMES[theme])
         standard_buttons(data)
@@ -110,6 +120,28 @@ def render(base, options, theme='dark'):
     if 'icon' in options:
         icon(data)
     return bytes(data)
+
+
+def dashboard_inputs(data):
+    # Reuse the slot 0 WM_SETFONT loop for symbol edit 202 and combo 234.
+    # The combo can be created after initial setup. Both callers need
+    # their own original continuation, so let the loop return to a wrapper.
+    def branch(op, site, target):
+        return struct.pack('<Bi', op, target - site - 5)
+
+    loop, tail, end = 0x2c1db0, 0x2c1df8, 0x2c1e23
+    require(data[tail:tail+5] == branch(0xe9, tail, 0x23b54)
+            and data[end-2:end] == bytes([156, 158])
+            and data[end:0x2c1e40] == bytes(29), 'Unexpected dashboard font table')
+    data[end:end+2] = bytes([202, 234])
+    data[tail] = 0xc3  # ret after restoring registers and flags
+    for site, old, wrapper, resume in (
+            (0x4e36, loop, 0x2c1e26, 0x23b54),
+            (0x6d2a1, 0x6d333, 0x2c1e30, 0x6d333)):
+        require(data[site:site+5] == branch(0xe8, site, old), 'Unexpected dashboard setup')
+        data[site:site+5] = branch(0xe8, site, wrapper)
+        data[wrapper:wrapper+10] = (branch(0xe8, wrapper, loop)
+                                    + branch(0xe9, wrapper+5, resume))
 
 
 def recolor(data, entries):

@@ -33,7 +33,7 @@ store:
     .byte 0xe9
     .long 0x4097b7-0x6c2960-(.-start)-4
 .org 80
-# Apply regular text to dashboard static labels and values only.
+# Atlas initially uses regular text. engine.py redirects this lookup to slot 0.
 labels:
     pushfd
     pushad

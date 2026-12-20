@@ -333,6 +333,42 @@ def plan(files, options, undo=False, theme='dark', switch=False):
             '67b58a26c7cee9f08da75e60595caaa3d92663e8426453aff2c72ff52051b5f9': ['skin','hotkeys'],
             'fe2e7c93926129b6c80441509c5825b5499151e70f9808bcf34cb095d9a2520a': ['skin','icon'],
             '10501cfcb757c61b7455880e49db7715a7082888b77c59b23c91e033d90a8e4e': list(OPTIONS),
+            # Previous regular-weight information panes
+            '882fa3ed68a1cf7116d620f5e475c4c9e4fe2eb5d04b5c0ddc5abb37c6606ff4': ['skin'],
+            '6f9f3a7d165c50784f08fe96b731e235450d17e3c84f632a03635570d9bb56c9': ['skin', 'hotkeys'],
+            '677a80262e964c0f25b2f5afe5e79a161abe35f28a5e9d6b775aec5a36757396': ['skin', 'icon'],
+            '53664929969e50592546969695184f97be96c96adbd0ec376d149b17f8b1163e': ['hotkeys', 'skin', 'icon'],
+            'd5491207c3953eea5fd49660ca043fd823e84d836f040adb158d774d3cbda2f4': ['skin'],
+            'dce16dd92b0c6a5f38255cbce07640e2d849fd25b34179cf74f850777116e23d': ['skin', 'hotkeys'],
+            'dd483f5293241893c9a4daf94e0077547173d9be0e9c035f9c70080c7d883067': ['skin', 'icon'],
+            '9cef245af0db3614003aa8ea2f4e56cf3a5b8c00e70dfc1b70ec66ddf2a496e0': ['hotkeys', 'skin', 'icon'],
+            # Previous regular-weight dashboard
+            '1b17c0116526cdb0d52867ad32332d740eaf2e5bca6e2917f9ddb15f305b4b79': ['skin'],
+            '69c990a812123cf9cdbbbde844f431cb619d2fbdcfe44ce4c9a1d76477645cf2': ['skin', 'hotkeys'],
+            'e522882c9bd8ec4f80436f84135a9ee50f3ebcfb9e88c7656e5039bbacad7c32': ['skin', 'icon'],
+            '71a6e1ea9188f4691449c170ff4398d252b89e3c257d5e11b896d991b2d8047e': ['hotkeys', 'skin', 'icon'],
+            '2e3377d41a4f175334d4770574a7094577851607536f855eca45f7f3db7e67f6': ['skin'],
+            '3fb6ca8bd1bb72c28cf3dcf1a58f7130a123c25a0c97accaf18655631197397e': ['skin', 'hotkeys'],
+            'e8617f53d056a3afefc46677069ff89507917b4198edec9a247fa02e79a45e3d': ['skin', 'icon'],
+            'ab141c3b5c71ab5b8bc86270aa6c8766fa4b83b035638ba65977e2572852199d': ['hotkeys', 'skin', 'icon'],
+            # Dashboard and notes bold, other Arial still regular
+            '183c6cfa9b84e88667675e2464599cfe28854e42b0ab83071847259714d6e155': ['skin'],
+            '4f2e99e0af12c45c5da672f20177d1e0faaa7c61c551c8f5fd1ced063dc5abf3': ['skin', 'hotkeys'],
+            '7ec0857f373273aa2e2652aad51aaec84b00982bcbab6cb664ba258cdcaded44': ['skin', 'icon'],
+            'c50d7e5b9ca83da076b93011b82f751abb51732e7de00264e175b31afd924723': ['hotkeys', 'skin', 'icon'],
+            '367ee2e7e60c6fb4990d19d87eb79f3a794f025fd54662066ffdde0c8f75de4f': ['skin'],
+            '495d671e9e540ee70189ba5408b60b8e8fa2e5076814b4a7afbcf50050cc9b7e': ['skin', 'hotkeys'],
+            '0cf04948ea53f3490d9e17ec8af8c11d310f542795eb2c3b816244f4cdb1f08a': ['skin', 'icon'],
+            'ab409d21736543f075cdc3ecf446b4081feaa44ce863a1fec2ceae36b6871df3': ['hotkeys', 'skin', 'icon'],
+            # Before dashboard input fonts
+            'a4e2aa85da119474a6e93c9284e4b6eaef6f314b9685ad340aebb15c2b15e69d': ['skin'],
+            '3f4ad24980797ff703a72bc55311496b061def5cf43bb8269176f15d9de46b99': ['skin', 'hotkeys'],
+            '9d78948bb0da02d28545374fea38bba47b555a45617bc6b3c115fd5b61f0462e': ['skin', 'icon'],
+            'cd91333fd7b7c65a5486afdd57e608db5a60822cb7f666b555c614e68dc697b8': ['hotkeys', 'skin', 'icon'],
+            'cdb05a966c061339831801c121295c2d21f3f2ca7abbbc38378f5fb1c462f912': ['skin'],
+            '046dea59b2cbd53d160219d02822bb06b1103017dd026326ff26436a48498a8f': ['skin', 'hotkeys'],
+            '8e831d88018774f8e893878f0eff47fa1f2b21f5c356d8607422819e6b612bdf': ['skin', 'icon'],
+            '9084bc3fa1b83cccfa4f673bcbef49e4c50d33c9cc6d27ffe982b6aead334119': ['hotkeys', 'skin', 'icon'],
         }
         options = legacy.get(digest(before)) or next((opts for opts in (['skin'], ['skin','hotkeys'], ['skin','icon'], list(OPTIONS))
                         for mode in ('dark','light') if engine.render(base, opts, mode) == before), None)
