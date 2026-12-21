@@ -1,23 +1,25 @@
 """Wine control palette and scoped registry edits."""
 import re
 
-# Rosé Pine Moon and Dawn. Deepen Dawn accents for small bitmap text.
+# Rosé Pine Moon and the light newspaper edition.
 MOON = dict(base='232136', surface='2a273f', face='393552', text='e0def4',
             action='c4a7e7', gain='9ccfd8', loss='eb6f92', rose='ea9a97',
             subtle='908caa', edge='56526e', shadow='403d56', light='605c78',
             heading='e3b4cf', headline='ea9a97', selection='9ccfd8', grid='393552')
-DAWN = dict(base='faf4ed', surface='fffaf3', face='f2e9e1', text='464261',
-            action='695481', gain='286983', loss='a34965', rose='d7827e',
-            subtle='797593', edge='9893a5', shadow='cecacd', outline='cbbfca',
-            heading='864e68', headline='bf6565', selection='286983', grid='dfdad9')
+PRESS = dict(base='fff1e5', surface='fff1e5', face='fbe3d1', text='1e1713',
+             action='211813', gain='006760', loss='a21c30', rose='993c32',
+             subtle='756153', edge='604c40', shadow='b8a08d', outline='b49b87',
+             heading='100b08', headline='1e1713', selection='005d60', grid='dfc5b2')
 
 
 def controls(c):
     # Wine paints raised and inset edges with the same four system colors.
     # Blend one line into the face so only one border line stands out.
     if 'outline' in c:
-        shadow = highlight = c['outline']
-        dark = light = c['face']
+        # Etched frames pair shadow with highlight. Make the highlight
+        # disappear on paper and keep an outline on raised button edges.
+        shadow = light = c['outline']
+        highlight = dark = c['base']
     else:
         shadow, dark, highlight, light = c['shadow'], c['edge'], c['light'], c['surface']
     return {
@@ -37,7 +39,7 @@ def registry(c):
                for k, v in controls(c).items()}, 'ThemeActive': '"0"'}
 
 
-THEMES = {'dark': MOON, 'light': DAWN}
+THEMES = {'dark': MOON, 'light': PRESS}
 REGISTRY = {name: registry(colors) for name, colors in THEMES.items()}
 COLOR_KEYS = tuple(controls(MOON))
 COLORS = r'Control Panel\\Colors'

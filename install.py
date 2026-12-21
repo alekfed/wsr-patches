@@ -260,6 +260,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Last Rosé Pine Dawn builds.
+            '5b0262aa426ec98b7075fcea31c8843078d0475e253eda699bf35ec253c67af3': ['skin'],
+            '22f26aa7098045f495ed6fd7924df2a2baf58cae0bb79e39a45a9014a8540dfc': ['skin', 'hotkeys'],
+            'c0894c79a891198b35c29667062afe42e70cc59cc7454da2eb377d8901aa119a': ['skin', 'icon'],
+            'a57b325f9001d916cc3f887d19421c9a4e6e8ead0b6286b4be4dd6338ee2e529': ['skin', 'hotkeys', 'icon'],
             # Before the shared secondary font changed to Arial Bold.
             '0626a9354f66e68c65a5388b98147e386dfa66a2c1769a6c02a2b84813a8ddbd': ['skin'],
             'c3eadc71dc850ee6d272f6cd8c8b1ca7592ade899b624fa2faed5ac86cea6a71': ['skin'],
@@ -596,7 +601,7 @@ def main():
     if 'skin' in options and not args.undo:
         choice = args.theme
         if not choice and not args.yes and not args.only:
-            choice = input('Theme (dark = Moon, light = Dawn, system) [dark] > ').strip().lower()
+            choice = input('Theme (dark = Moon, light = Newspaper, system) [dark] > ').strip().lower()
         require(choice in (None,'','dark','light','system'), 'Unknown theme')
         theme = resolve_theme(choice or 'dark')
         print('Theme:', theme)

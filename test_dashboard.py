@@ -94,6 +94,62 @@ def check_dashboard(game):
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
 
 
+def check_newspaper(game):
+    """Run the actual label loop and strip calls against Win32 stubs."""
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, 0x500000)
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
+    stack = 0x800000
+    cpu.reg_write(UC_X86_REG_ESP, stack)
+    cpu.reg_write(UC_X86_REG_EBP, 0x810000)
+    cpu.mem_write(0x6c4000, struct.pack('<I', 0x780000))
+    cpu.mem_write(0x780000, struct.pack('<7I', 700, 0, 0, 0, 0, 0, 400))
+    cpu.mem_write(0x6c3530, struct.pack('<I', 12345))
+    fonts, fills = {}, []
+    calls = {0x600: 2, 0x660: 4, 0x5f0: 2, 0x614: 1, 0x5ec: 3}
+
+    def api(machine, address, size, context):
+        slot = address - 0x770000
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
+        result = 1
+        if slot == 0x600:
+            assert args[0] == 12345
+            result = args[1]
+        elif slot == 0x660:
+            cid, message, font, redraw = args
+            assert (message, redraw) == (48, 0)
+            fonts[cid] = font
+        elif slot == 0x5f0:
+            assert args[0] == 999
+            machine.mem_write(args[1], struct.pack('<4I', 0, 0, 207, height))
+        elif slot == 0x614:
+            assert args == (15,)
+            result = 789
+        elif slot == 0x5ec:
+            assert args[0] == 42 and args[2] == 789
+            fills.append(struct.unpack('<4I', machine.mem_read(args[1], 16)))
+        machine.reg_write(UC_X86_REG_EAX, result)
+
+    for slot, argc in calls.items():
+        cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
+        cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
+    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x771000)
+    cpu.emu_start(0x6c29b0, 0x6c29f8, count=3000)
+    assert cpu.reg_read(UC_X86_REG_ESP) == stack
+    bold = {169,176,208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
+    assert set(fonts) == set(game[0x2c1dfd:0x2c1e25])
+    assert fonts == {cid: 700 if cid in bold else 400 for cid in fonts}
+    cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 999))
+    for pos in engine.GROUP_HEADINGS:
+        for height in (12, 80):
+            fills.clear()
+            pc = pos + 0x400c00 + 4
+            cpu.emu_start(pc, pc+5, count=100)
+            assert cpu.reg_read(UC_X86_REG_ESP) == stack
+            assert fills == [(0, 0, 207, min(height, 17))]
+
+
 def check_quick_search(game):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(0x400000, 0x500000)
@@ -138,5 +194,8 @@ if __name__ == '__main__':
     for theme in engine.THEMES:
         check_quick_search(engine.render(base, ['hotkeys','skin','icon'], theme))
         for options in (['skin'], ['skin', 'hotkeys', 'icon']):
-            check_dashboard(engine.render(base, options, theme))
+            game = engine.render(base, options, theme)
+            check_dashboard(game)
+            if theme == 'light':
+                check_newspaper(game)
     print('Passed dashboard news, commodity layout and text offset checks.')

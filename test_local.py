@@ -12,11 +12,55 @@ import install
 import palette
 
 
+def check_light_changes(dark, light):
+    """Allow only presentation differences between otherwise identical builds."""
+    assert len(dark) == len(light)
+    normalized = bytearray(light)
+
+    def ignore(pos, length):
+        normalized[pos:pos+length] = dark[pos:pos+length]
+
+    # COLORREF operands, dashboard heading colors and LOGFONTA face names.
+    for pos in (0x945f, 0x9485, 0x950f, 0x956c, 0x959c, 0x9602, 0x962f,
+                0x965c, 0x968c, 0x96e9, 0x97e5, 0x9a68):
+        ignore(pos+1, 3)
+    for pos in (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6c9a, 0x6d0e, 0x721d):
+        ignore(pos, 3)
+        if pos != 0x6c9a:
+            ignore(pos+4, 5)  # heading paint call
+        for offset in (33, 66):
+            assert light[pos+offset] == 32
+            ignore(pos+offset, 1)
+    for pos in (0x5336, 0x5336+33, 0x5336+66):
+        ignore(pos, 1)
+    assert light[0x5336:0x5336+67:33] == bytes([15, 9, 9])
+    assert light[0x4e1c] == 7
+    for pos in (0x4d2d, 0x1dc4c6, 0x1dca17, 0x1dd7a5, 0x1dc0ee, 0x1dcac1, 0x1dd84f):
+        assert light[pos] == (6 if pos in (0x1dc4c6, 0x1dca17, 0x1dd7a5) else 0)
+        ignore(pos, 1)
+    ignore(0x2c1de8, 12)  # WM_SETFONT
+    target = 0x2c2358 if engine.read32(light, 0x1b4) == 0x2c2400 else 0x2c1600
+    assert dark[target:target+157] == bytes(157)
+    ignore(target, 157)
+    for slot in (0x2c1d06, 0x2c1e40, 0x2c1ec0):
+        ignore(slot+28, 32)
+    ignore(0x2c1dc4, 1)  # label font lookup
+    for slot in (0x2c1e40, 0x2c1ec0):
+        ignore(slot+16, 4)  # regular body weight
+    # Existing ownership diagram foreground palette indices.
+    for pos in [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150a7f, 0x150af3]:
+        ignore(pos, 1)
+    resources = engine.read32(dark, 0x204)
+    ignore(resources + 0x180 + 40, 37744)
+    ignore(resources + 0x9518 + 40, 314580)
+    assert normalized == dark
+
+
 def test(source):
-    dawn = palette.REGISTRY['light']
-    assert dawn['ButtonLight'] == dawn['ButtonDkShadow'] == dawn['ButtonFace']
-    assert dawn['ButtonShadow'] == dawn['ButtonHilight']
-    assert dawn['ButtonShadow'] != dawn['ButtonFace']
+    press = palette.REGISTRY['light']
+    assert press['ButtonHilight'] == press['ButtonDkShadow'] == press['Window']
+    assert press['ButtonShadow'] == press['ButtonLight']
+    assert press['ButtonShadow'] != press['ButtonHilight']
     base = (source / 'WSR.EXE').read_bytes()
     qm = (source / 'QM.EXE').read_bytes()
     assert engine.digest(base) == engine.ORIGINAL and engine.digest(qm) == engine.QM
@@ -88,30 +132,35 @@ def test(source):
                             assert help_data[0xcc5c:0xcc62] == b'Arial\0'
                             assert engine.read32(help_data, 0xcc50) == 700
                             assert help_data[0xce00:] == original_viewer.read_bytes()[0xcc00:]
-                        # Runtime InputBox and QM alert use the dashboard weight.
+                        # Runtime InputBox and separate QM alert font.
                         assert game[0x2b76ca] == 0xe8
                         assert 0x2b76cf + engine.read32(game, 0x2b76cb) == 0x2c1560
                         assert game[0x2c1577:0x2c157c] == bytes([0xbe,101,102,1,2])
                         assert game[0x2c1e9c:0x2c1ea2] == b'Menlo\0'
                         assert 0x11a3 + engine.read32(expected, 0x119f) == 0x7340
-                        assert expected[0x739c:0x73a2] == b'Arial\0'
-                        assert engine.read32(expected, 0x7390) == 700
-                        assert game[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b00')
+                        face = b'PT Serif' if mode == 'light' else b'Arial'
+                        assert expected[0x739c:0x73bc] == face.ljust(32, b'\0')
+                        assert expected[0x739a] == 4
+                        assert engine.read32(expected, 0x7390) == (400 if mode == 'light' else 700)
+                        label_slot = 6 if mode == 'light' else 0
+                        assert game[0x2c1dc2:0x2c1dc5] == bytes([0x8b, 0x5b, 4*label_slot])
                         assert game[0x2c1e23:0x2c1e26] == bytes([202, 234, 0])
                         assert engine.read32(game, 0x2c1d06) == 2**32 - 12
-                        for site in (0x4d2d, 0x1546d, 0x18be9):
+                        assert game[0x4d2d] == (0 if mode == 'light' else 8)
+                        for site in (0x1546d, 0x18be9):
                             assert game[site] == 8
                         assert b'tahoma' not in game.lower()
-                        assert game[0x2c1e40:0x2c1e7c] == game[0x2c1d06:0x2c1d42]
                         for font in (0x2c1d06, 0x2c1e40, 0x2c1ec0):
-                            assert game[font+28:font+34] == b'Arial\0'
-                            assert engine.read32(game, font+16) == 700
+                            assert game[font+28:font+60] == face.ljust(32, b'\0')
+                            bold = mode == 'dark' or font == 0x2c1d06
+                            assert engine.read32(game, font+16) == (700 if bold else 400)
+                            assert game[font+26] == 4
                         for pos in (0x569e, 0x5712):
                             assert game[pos:pos+67:33] == bytes([14, 32, 32])
                         for state in range(6):
                             pos = 0x17679 + state*29
                             assert game[pos:pos+11:10] == bytes([14, 32])
-                        # Arial Bold in both diagram headings, the company, quote and scale.
+                        # Theme font in both diagram headings, the company, quote and scale.
                         for site in (0x54efe9, 0x54f341, 0x54f3b7, 0x615436, 0x61777b):
                             pos = site - 0x400c00
                             assert game[pos:pos+3] == bytes.fromhex('6a00bb')
@@ -141,10 +190,16 @@ def test(source):
                         assert game[0x5300:0x7300].count(heading) == 9
                         assert game[0x6146] == 14  # Ticker
                         assert bytes.fromhex(c['headline'])[::-1] in game[headline+40:banner]
-                        # Only chart colors may appear across the former photo.
-                        row = banner + 40 + 50*2996
-                        allowed = {bytes.fromhex(c[k])[::-1] for k in ('surface','grid','gain','loss')}
-                        assert all(game[i:i+3] in allowed for i in range(row, row+570*3, 3))
+                        if mode == 'light':
+                            check_light_changes(data, game)
+                            for offset, name in ((banner, 'banner'), (headline, 'headline')):
+                                pixels = (engine.ASSETS / ('press-' + name + '.bgr')).read_bytes()
+                                assert game[offset+40:offset+40+len(pixels)] == pixels
+                        else:
+                            # Only chart colors may appear across the former photo.
+                            row = banner + 40 + 50*2996
+                            allowed = {bytes.fromhex(c[k])[::-1] for k in ('surface','grid','gain','loss')}
+                            assert all(game[i:i+3] in allowed for i in range(row, row+570*3, 3))
         # Wine can flush unrelated settings while the launcher waits.
         def closing():
             reg.write_bytes(reg.read_bytes().replace(b'"a"', b'"b"'))

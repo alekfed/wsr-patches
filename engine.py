@@ -5,6 +5,7 @@ import struct
 import hotkeys
 from palette import THEMES
 
+PRESS_FACE = b'PT Serif'  # Grayscale coverage at 12px under CrossOver
 ASSETS = Path(__file__).resolve().parent / 'assets'
 ORIGINAL = '20b887637fb15c9eca1b516812dd81552aad12c080e4d88328ab54a41cceeba4'
 KEYS = '42ae607fa3abe10d2052d9a4ed2e09f3852b1de61b0610ce558fe9198e4b0958'
@@ -45,6 +46,10 @@ def alerts(original, theme='dark'):
     delta(data, 'alerts')
     require(digest(data) == DARK_QM, 'Alert patch failed verification')
     helper_font(data, 0x119e, 0x7340, 0x7380, 0x409248, 0x6cd1)
+    if theme == 'light':
+        # The alert helper shares one font between its message and OK button.
+        write32(data, 0x7390, 400)
+        data[0x739c:0x73bc] = PRESS_FACE.ljust(32, b'\0')
     c = THEMES[theme]
     recolor(data, [(0x1aac,'eef4fa',c['text']), (0x1d66,'20303d',c['face']),
                    (0x2096,'141d26',c['base'])])
@@ -104,18 +109,10 @@ def render(base, options, theme='dark'):
         skin(data)
         if 'hotkeys' in options:
             require(digest(data) == ATLAS, 'Skin differs from Atlas')
-        # Slot 8 supplies news, notes and stock prompts. Match slot 0
-        # without changing the height, face or fallback stock font.
-        require(data[0x2c1edc:0x2c1ee2] == b'Arial\0' and
-                read32(data, 0x2c1ed0) == 400, 'Unexpected Arial descriptor')
-        write32(data, 0x2c1ed0, 700)
-        # Dashboard labels and values previously used slot 6 (Tahoma).
-        require(data[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b18'),
-                'Unexpected dashboard font lookup')
-        data[0x2c1dc4] = 0
+        theme_fonts(data, theme)
         dashboard_inputs(data)
         themed_text(data)
-        apply_palette(data, THEMES[theme])
+        apply_palette(data, theme)
         ownership_labels(data, theme)
         standard_buttons(data)
         symbol_border(data)
@@ -127,14 +124,78 @@ def render(base, options, theme='dark'):
     if 'skin' in options:
         input_font(data)
         secondary_fonts(data)
-        # Slot 6 serves search, bonds, swaps and dynamically selected controls.
-        # Copy only LOGFONTA, retaining the per-slot stock fallback and Menlo.
-        require(data[0x2c1e5c:0x2c1e63] == b'Tahoma\0' and
-                read32(data, 0x2c1e50) == 400, 'Unexpected secondary font')
-        data[0x2c1e40:0x2c1e7c] = data[0x2c1d06:0x2c1d42]
+        if theme == 'light':
+            newspaper_dashboard(data, 'hotkeys' in options)
     if 'icon' in options:
         icon(data)
     return bytes(data)
+
+
+def theme_fonts(data, theme):
+    # The skin already assigns labels and values to slot 6, news and the
+    # Quote of the Day to slot 8, and headings and buttons to slot 0.
+    # Only Moon redirects the dashboard label loop to the bold slot.
+    require(data[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b18'),
+            'Unexpected dashboard font lookup')
+    for slot, face, weight in ((0x2c1d06, b'Arial', 700),
+                               (0x2c1e40, b'Tahoma', 400),
+                               (0x2c1ec0, b'Arial', 400)):
+        expected = struct.pack('<5i8B32s', -12,0,0,0,weight,0,0,0,1,0,0,4,0,face)
+        require(data[slot:slot+60] == expected, 'Unexpected skin font descriptor')
+        # Preserve the stock fallback after LOGFONTA and leave Menlo alone.
+        if theme == 'light':
+            # Retain ANTIALIASED_QUALITY (4), avoiding subpixel color fringes.
+            data[slot+28:slot+60] = PRESS_FACE.ljust(32, b'\0')
+        else:
+            data[slot:slot+60] = data[0x2c1d06:0x2c1d42]
+    if theme == 'dark':
+        data[0x2c1dc4] = 0
+
+
+GROUP_HEADINGS = (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6d0e, 0x721d)
+QUOTE_NAMES = (0x1dc4c6, 0x1dca17, 0x1dd7a5)
+QUOTE_PRICES = (0x1dc0ee, 0x1dcac1, 0x1dd84f)
+
+
+def newspaper_dashboard(data, shortcuts):
+    # Use existing padding after Quick Search or in the unused shortcut area.
+    # No new sections, imports or controls.
+    target = 0x2c2358 if shortcuts else 0x2c1600
+    code = bytearray.fromhex((ASSETS / 'newspaper.txt').read_text())
+    require(len(code) == 157 and data[target:target+len(code)] == bytes(len(code))
+            and read32(code, 9) == 0x11223344,
+            'Unexpected newspaper paint helper')
+    write32(code, 9, 0x760000 - (target + 0x400c00 + 6))
+    data[target:target+len(code)] = code
+
+    def call(site, dest, expected):
+        require(data[site:site+len(expected)] == expected, 'Unexpected dashboard display site')
+        data[site:site+len(expected)] = struct.pack('<Bi', 0xe8, dest-site-5).ljust(len(expected), b'\x90')
+
+    # The existing heading COLORREF replacement leaves 14 spare bytes.
+    # Paint the top strip before the native group box draws its caption.
+    for pos in GROUP_HEADINGS:
+        call(pos+4, target, b'\x90'*5)
+    # Match the native caption fill to the strip. Industry (121) is a
+    # standalone static, so its caption brush alone covers its full width.
+    for pos in (*GROUP_HEADINGS, 0x6c9a):
+        for delta, table in ((33, 0x6c3f8c), (66, 0x6c3f18)):
+            site = pos + delta
+            require(data[site-1:site+6] == struct.pack('<BBBI', 106, 0, 187, table),
+                    'Unexpected caption brush or color')
+            data[site] = 32
+    # Button 249 has a dedicated color block. Use white on selection teal
+    # for both captions. Leave the scrolling text (123) in Menlo.
+    control_colors(data, 0x5336, 14, 32, 15, 9)
+    call(0x2c1de8, target+80, bytes.fromhex('6a00536a3050ff95a9dc0900'))
+    # Only the WM_SETFONT operands. Preserve the quote controls' original
+    # styles, price alignment, click targets and update routines.
+    for site, old, new in [(0x4d2d, 8, 0),
+                           *((i, 7, 6) for i in QUOTE_NAMES),
+                           *((i, 7, 0) for i in QUOTE_PRICES)]:
+        require(data[site-4:site+6] == struct.pack('<6BI', 80,106,48,106,old,187,0x6c4000),
+                'Unexpected news or quote font')
+        data[site] = new
 
 
 def dashboard_layout(data, shortcuts):
@@ -288,7 +349,7 @@ def dashboard_text(data, shortcuts):
 
 
 def dashboard_inputs(data):
-    # Reuse the slot 0 WM_SETFONT loop for symbol edit 202 and combo 234.
+    # Reuse the dashboard label WM_SETFONT loop for symbol edit 202 and combo 234.
     # The combo can be created after initial setup. Both callers need
     # their own original continuation, so let the loop return to a wrapper.
     def branch(op, site, target):
@@ -385,7 +446,7 @@ def monthly_charts(data):
     data[0x6166b9-bias] = 19
     struct.pack_into('<Bi', data, 0x616760-bias, 0xe9, 0x6c2c60-0x616765)
     struct.pack_into('<Bi', data, 0x6165c9-bias, 0xe9, 0x61663c-0x6165ce)
-    # Use Arial Bold for the latest quote and scale in both chart sizes.
+    # Use the theme font for the latest quote and scale in both chart sizes.
     for site in (0x615436, 0x61777b):
         pos = site-bias
         require(data[pos:pos+3] == b'\x6a\x05\xbb', 'Unexpected chart font')
@@ -437,7 +498,7 @@ def ownership_labels(data, theme):
         count += 1
     require(count == 25, 'Unexpected diagram label count')
     # Slot 18 stays pale green in both themes. Slot 12 (company)
-    # changes from deep red in Dawn to bright pink in Moon.
+    # changes from deep red in light mode to bright pink in Moon.
     for pos in [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150af3]:
         control_colors(data, pos, 0, 18, 19 if theme == 'light' else 0, 18)
     control_colors(data, 0x150a7f, 15, 12, 0 if theme == 'dark' else 15, 12)
@@ -458,7 +519,8 @@ def standard_buttons(data):
             data[i+6] = new
 
 
-def apply_palette(data, c):
+def apply_palette(data, theme):
+    c = THEMES[theme]
     recolor(data, [
         (0x945f,'141d26',c['base']), (0x9485,'142734',c['surface']),
         (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['shadow']),
@@ -469,12 +531,23 @@ def apply_palette(data, c):
     ])
     # The eight group boxes and industry label share slot 14 with buttons
     # and quotes. Pass a literal COLORREF only at their SetTextColor sites.
-    for pos in (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6c9a, 0x6d0e, 0x721d):
+    for pos in (*GROUP_HEADINGS, 0x6c9a):
         start = pos - 1
         require(data[start:start+13] == bytes.fromhex('6a0ebb8c3f6c00ba01000000e8')
                 and data[start+17:start+28] == bytes.fromhex('ff33ff7510ff15a0047600'),
                 'Unexpected dashboard heading')
         data[start:start+19] = bytes.fromhex('68' + c['heading'] + '00') + b'\x90' * 14
+
+    if theme == 'light':
+        # The supplied newspaper artwork already includes the rules and ink.
+        # Replace only bottom-up BGR pixels, preserving both DIB headers.
+        for pos, name, size in ((0x35eb80, 'headline', (449, 28)),
+                                (0x367f18, 'banner', (998, 105))):
+            pixels = (ASSETS / ('press-' + name + '.bgr')).read_bytes()
+            require(struct.unpack_from('<II', data, pos+4) == size and
+                    read32(data, pos+20) == len(pixels), 'Unexpected newspaper bitmap')
+            data[pos+40:pos+40+len(pixels)] = pixels
+        return
 
     # Keep the Atlas lettering, including its antialiased edges.
     for pos in (0x35eb80, 0x367f18):
@@ -563,7 +636,7 @@ def input_font(data):
 
 
 def secondary_fonts(data):
-    # Slot 0 is Arial Bold. Leave the report list (301, Menlo) alone.
+    # Slot 0 is the bold theme font. Leave the report list (301, Menlo) alone.
     sites = [
         (0x16951, 300, 1), (0x171ed, 304, 6),  # rating and selection hint
         (0x20baa8, 1310, 6), (0x20bb0e, 1320, 6), (0x20bc91, 1313, 6),

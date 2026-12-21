@@ -7,11 +7,22 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 
 ## Trading desk themes
 
-| Rosé Pine Moon (dark) | Rosé Pine Dawn (light) |
-| --- | --- |
-| [![Trading desk in Rosé Pine Moon](screenshots/moon.png)](screenshots/moon.png) | [![Trading desk in Rosé Pine Dawn](screenshots/dawn.png)](screenshots/dawn.png) |
+![Newspaper light masthead](screenshots/press-banner.png)
 
-Select either screenshot to see it at full size. With hotkeys enabled, press the
+Light mode uses salmon paper, warm outlines, black serif lettering and teal
+and red prices. The masthead and news title use the supplied design at the
+original bitmap dimensions. The news list, ticker and quote controls keep
+their existing behavior. Salmon strips mark sections and the teal button
+starts or stops the ticker. Headings, buttons, news, the active company
+and financial amounts use bold PT Serif. Labels, streaming company names
+and the startup quote use regular weight. The ticker stays monospaced.
+The light skin requests grayscale antialiasing for these serif fonts without changing
+system smoothing settings. QM alerts also use regular PT Serif. Reports retain their fixed-width font.
+
+![Newspaper news title](screenshots/press-headline.png)
+
+Dark mode retains [Rosé Pine Moon](screenshots/moon.png).
+With hotkeys enabled, press the
 underlined letter on any of the nine [Quick Search buttons](HOTKEYS.md#quick-search)
 while the cursor is outside a text field.
 
@@ -34,8 +45,8 @@ These changes are included in the `skin` patch with or without hotkeys.
 | `skin` | Version 10 dashboard, [monthly candlestick charts](#monthly-candlestick-charts), banner, news header, fonts, alignment, secondary windows, Help viewer (when present), QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
-The dark and light skins use [Rosé Pine Moon and Dawn](https://rosepinetheme.com/en/palette/).
-Dawn uses deeper iris and red tones for small labels. The launcher upgrades
+Newspaper replaces Rosé Pine Dawn for `--theme light`. Dark mode still uses
+[Rosé Pine Moon](https://rosepinetheme.com/en/palette/). The launcher upgrades
 previous skins on its next automatic switch. For fixed themes, rerun the installer.
 
 Buy Stock, Sell Stock and all Research Report recommendation states use the
@@ -45,7 +56,7 @@ without a separate color code.
 **Either skin affects all applications in the selected bottle or prefix.**
 Use a dedicated WSR prefix for isolation. The installer edits the Windows color
 settings and disables visual styles in that prefix. Font rendering depends on
-available fonts, especially Arial and Menlo. The visual preview and
+available fonts, especially PT Serif, Arial and Menlo. The visual preview and
 startup tests used macOS CrossOver. Stock Wine on Linux has not been visually tested.
 
 ## Optional CrossOver font settings
@@ -64,9 +75,7 @@ every app in it. They run separately from the skin installer and its undo comman
 The `skin` option includes candlesticks for stocks, interest rates, bond yields,
 commodities and other monthly histories in both themes and chart sizes.
 
-| Rosé Pine Moon (dark) | Rosé Pine Dawn (light) |
-| --- | --- |
-| [![Genentech stock chart in Rosé Pine Moon](screenshots/chart-moon.png)](screenshots/chart-moon.png) | [![Genentech stock chart in Rosé Pine Dawn](screenshots/chart-dawn.png)](screenshots/chart-dawn.png) |
+[View the dark chart](screenshots/chart-moon.png).
 
 Teal shows a rise and rose shows a fall. The wick shows the monthly high
 and low. Each body ends at the monthly close and uses the previous close
@@ -75,8 +84,8 @@ A neutral mark indicates the first month of available history, a month after
 a gap, or no visible change at the current scale.
 
 Wicks and horizontal gridlines stay one pixel thick. Both axes and the latest
-quote use 12px Arial Bold. Each year is centered under its long tick.
-The ownership diagram uses vertically centered Arial Bold labels.
+quote use 12px bold type (PT Serif in light mode, Arial in dark mode). Each year is centered under its long tick.
+The ownership diagram uses vertically centered bold labels.
 
 ## Follow macOS appearance at launch
 
