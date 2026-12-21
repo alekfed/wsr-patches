@@ -175,6 +175,11 @@ def dashboard_accents(data):
             and data[0x2c217f:0x2c2181] == b'\x6a\x0f', 'Unexpected color handler')
     write32(data, 0x83f1, 0x7eb000 - 0x408ff5)
     data[0x2c2180] = 16  # balance sheet inset fill matches the returned brush
+    # Industry Group is a separate static. Keep its full-width background
+    # and mnemonic, changing SS_CENTER to SS_LEFT with an inset at paint time.
+    require(data[0x6d076:0x6d07b] == bytes.fromhex('6801000050'),
+            'Unexpected industry heading style')
+    data[0x6d077] = 0
     for site in STATUS_FIELDS:
         style = 0x50400281 if site == 0x2c4b else 0x50400201
         require(data[site] == 104 and read32(data, site+1) == style,

@@ -23,6 +23,8 @@ base:
     je button
     cmp dword ptr [ebp+12],0x134
     je news
+    cmp eax,121                   # Industry Group caption
+    je industry
     cmp eax,120                   # next earnings
     je status
     cmp eax,141                   # date
@@ -175,16 +177,20 @@ news:
     jne resume
     sub esp,20
     mov ebx,esp
-    push 16                       # salmon
-    call setup
+    push 0xd1e2fa                 # #fae2d1, softer than the quote rules
+    call [edi+0x420]              # CreateSolidBrush
+    test eax,eax
     jz cleanup
-    mov dword ptr [ebx+4],15
+    call setup
+    jz release
+    push 15
+    pop dword ptr [ebx+4]
 lines:
     mov eax,[ebx+4]
     cmp eax,90                    # six interior rules, no outer frame
-    ja cleanup
+    ja release
     cmp eax,[ebx+12]
-    jae cleanup
+    jae release
     push dword ptr [ebx+12]
     inc eax
     mov [ebx+12],eax
@@ -192,20 +198,43 @@ lines:
     pop dword ptr [ebx+12]
     add dword ptr [ebx+4],15
     jmp lines
+release:
+    push dword ptr [ebx+16]
+    call [edi+0x428]              # DeleteObject, only for the news brush
+    jmp cleanup
+industry:
+    sub esp,20
+    mov ebx,esp
+    mov eax,[ebp-0x88]            # borrow the existing caption brush
+    call setup
+    jz cleanup
+    push dword ptr [ebx+16]
+    push ebx
+    push esi
+    call [edi+0x5ec]              # cover the inset before moving the text
+    push 0
+    push 0
+    push 8
+    push esi
+    call [edi+0x13d8]
+    jmp cleanup
 status:
     # Top fields have no native frame. Leave the shared horizontal
     # divider to the lower fields' native one-pixel top edge.
     sub esp,20
     mov ebx,esp
     push 6                        # COLOR_WINDOWFRAME
+    call [edi+0x614]
     call setup
     jz cleanup
     push dword ptr [ebx+12]
-    mov dword ptr [ebx+12],1
+    push 1
+    pop dword ptr [ebx+12]
     call rule
     pop dword ptr [ebx+12]
     push dword ptr [ebx+8]
-    mov dword ptr [ebx+8],1
+    push 1
+    pop dword ptr [ebx+8]
     call rule
     pop dword ptr [ebx+8]
     mov eax,[ebx+8]
@@ -216,9 +245,7 @@ cleanup:
     add esp,20
     jmp resume
 setup:
-    # Client RECT and borrowed brush. Return ZF on failure.
-    push dword ptr [esp+4]
-    call [edi+0x614]
+    # Client RECT and caller-supplied brush. Return ZF on failure.
     mov [ebx+16],eax
     test eax,eax
     jz endsetup
@@ -227,7 +254,7 @@ setup:
     call [edi+0x5f0]
     test eax,eax
 endsetup:
-    ret 4
+    ret
 rule:
     push dword ptr [ebx+16]
     push ebx

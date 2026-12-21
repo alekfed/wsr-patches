@@ -35,6 +35,9 @@ def check_light_changes(dark, light):
     ignore(0x2c1e27, 4)
     assert light[0x4cdc:0x4ce1] == bytes.fromhex('68cd000000')
     ignore(0x4cdc, 5)
+    assert engine.read32(light, 0x6d077) == 0x50000000
+    assert engine.read32(dark, 0x6d077) == 0x50000001
+    ignore(0x6d077, 1)
     # COLORREF operands, dashboard heading colors and LOGFONTA face names.
     for pos in (0x945f, 0x9485, 0x950f, 0x956c, 0x959c, 0x9602, 0x962f,
                 0x965c, 0x968c, 0x96e9, 0x97e5, 0x9a68):

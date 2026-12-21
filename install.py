@@ -260,6 +260,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Herald checkpoint, before strip and divider refinements.
+            '5dea965a82c356809349763bf07883382191404dab2cecdee5c45e4c0e8a76db': ['skin'],
+            'bbf3fbc91dc28065d2f9581f45fd57dac1d60324fa69bf0562196766055e3d39': ['skin', 'hotkeys'],
+            'e0484ab6645b3cdc3e2d5c2ed954a86702294de28ead4b6a933a0fda94e03baf': ['skin', 'icon'],
+            '3dd27ddffe1c6b1f0f8464845f205fb04d2070aee88ab9d766a0b242f1694060': ['skin', 'hotkeys', 'icon'],
             # Gazette checkpoint, before headline rules and larger headings.
             'f4eca67f295b9dfb27445f76a513e705942293153ac6b24b3e7692d301c7bb9e': ['skin'],
             'b823707314607fd0192b4c7840456d54f04ee9433b2c7266cbe8c6529d49dc47': ['skin', 'hotkeys'],

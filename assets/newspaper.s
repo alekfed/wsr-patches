@@ -16,7 +16,7 @@ base:
     test eax,eax
     jz done
     mov ebx,[esi+12]
-    push 17
+    push 19                       # cover the full 13px caption background
     pop dword ptr [esi+12]         # FillRect is clipped to the client DC
 paint:
     mov al,16                      # COLOR_BTNSHADOW matches the caption

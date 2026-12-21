@@ -84,7 +84,7 @@ def check_dashboard(game, theme):
     if theme == 'light':
         cpu.mem_write(0x7eb000, game[-1024:])
         calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5,
-                 0x13dc: 5, 0x414: 1, 0x600: 2}
+                 0x13dc: 5, 0x414: 1, 0x600: 2, 0x420: 1, 0x428: 1}
         def paint(machine, address, size, context):
             slot = address - 0x770000
             sp = machine.reg_read(UC_X86_REG_ESP)
@@ -108,6 +108,13 @@ def check_dashboard(game, theme):
                     result = state
             elif slot == 0x13dc:
                 clips.append(args)
+            elif slot == 0x420:
+                assert args == (0xd1e2fa,)
+                brushes.append('create')
+                result = 567
+            elif slot == 0x428:
+                assert args == (567,)
+                brushes.append('delete')
             elif slot == 0x414:
                 assert machine.mem_read(args[0], 60) == struct.pack(
                     '<5i8B32s', -13,0,0,0,700,0,0,0,1,0,0,4,0,b'PT Serif')
@@ -143,9 +150,15 @@ def check_dashboard(game, theme):
             dims = (509,107) if cid == 205 else (33,20)
             machine.mem_write(dest, struct.pack('<4I', 0, 0, *dims))
         cpu.hook_add(UC_HOOK_CODE, rect, begin=0x820010, end=0x820010)
+        cid = 121
+        cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
+        cpu.mem_write(0x810000-0x88, struct.pack('<I', 345))
+        cpu.emu_start(0x408ff0, 0x40969d, count=180)
+        assert cpu.reg_read(UC_X86_REG_ESP) == stack
+        assert fills == [345] and offsets == [(42, 8, 0, 0)]
         for cid, msg, state in [(120,0x138,0),(141,0x138,0),(205,0x134,15),
                                 (205,0x134,17),(234,0x134,15)]:
-            clips = []
+            clips, brushes = [], []
             fills.clear()
             cpu.mem_write(0x81000c, struct.pack('<3I', msg, 42, 123))
             cpu.emu_start(0x408ff0, 0x40969d, count=500)
@@ -157,7 +170,9 @@ def check_dashboard(game, theme):
             elif cid == 205 and state == 15:
                 expected = [(42,0,y,509,y+1) for y in range(15,91,15)]
             assert clips == expected
-            assert fills == [123]*len(expected)
+            news = cid == 205 and state == 15
+            assert brushes == (['create', 'delete'] if news else [])
+            assert fills == [567 if news else 123]*len(expected)
         assert colors == [205,205]
         for cid in (1, 101, 257):
             for state in (0, 4, 8, 12):
@@ -260,7 +275,7 @@ def check_newspaper(game):
             assert cpu.reg_read(UC_X86_REG_EIP) == pc+7
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
             assert len(shifts) == 1
-            expected = [(0, 0, 207, 17, 805), (0, 0, 207, 1, 810)]
+            expected = [(0, 0, 207, 19, 805), (0, 0, 207, 1, 810)]
             if pos == 0x721d and height == 419:
                 for i in range(13):
                     y = 75 + i*195//8
