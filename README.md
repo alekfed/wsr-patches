@@ -7,6 +7,8 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 
 ## Trading desk themes
 
+See the [Proof checkpoint and dark theme handoff](DARK_THEME_HANDOFF.md).
+
 ![Newspaper light masthead](screenshots/press-banner.png)
 
 Light mode uses salmon paper, warm outlines, black serif lettering and teal
