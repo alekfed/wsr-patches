@@ -144,13 +144,13 @@ def dashboard_accents(data):
     require(data[0x86:0x88] == b'\x05\0' and data[0x240:0x268] == bytes(40)
             and read32(data, 0xd0) == 0x3eb000 and len(data) % 512 == 0
             and read32(data, 0x22c) + read32(data, 0x228) == len(data)
-            and len(code) == 1460, 'Unexpected paint section layout')
+            and len(code) == 2006, 'Unexpected paint section layout')
     data[0x86] = 6
-    write32(data, 0x9c, read32(data, 0x9c) + 1536)
+    write32(data, 0x9c, read32(data, 0x9c) + 2048)
     write32(data, 0xd0, 0x3ec000)
     struct.pack_into('<8s8I', data, 0x240, b'.paint', len(code), 0x3eb000,
-                     1536, len(data), 0, 0, 0, 0x60000020)
-    data.extend(code.ljust(1536, b'\0'))
+                     2048, len(data), 0, 0, 0, 0x60000020)
+    data.extend(code.ljust(2048, b'\0'))
 
     # Extend only our GDI descriptor. Preserve the viewport IAT slot and
     # use the next one for ExcludeClipRect. Names live at .paint + 960.
@@ -169,6 +169,14 @@ def dashboard_accents(data):
             'Unexpected dashboard display setup')
     write32(data, 0x2c1e27, 0x7eb300 - 0x6c2a2b)
     struct.pack_into('<BI', data, 0x4cdc, 104, 205)
+
+    # Only the report list color return. Add four dialog units to the
+    # right margin of the list to accommodate its five-pixel text inset.
+    require(data[0x175e6:0x175eb] == bytes.fromhex('e9a6010000') and
+            data[0x16c66:0x16c6d] == bytes.fromhex('81c08d01000050'),
+            'Unexpected report list display layout')
+    write32(data, 0x175e7, 0x7eb600 - 0x4181eb)
+    write32(data, 0x16c68, 401)
 
     # Commodity selection field 540 uses ink on salmon. Only its dialog's
     # color return branches to the disabled button painter in .paint.

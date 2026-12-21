@@ -82,7 +82,7 @@ def check_dashboard(game, theme):
     buttons = {125,126,127,128,129,130,131,132,134}
     amounts = {208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
     if theme == 'light':
-        cpu.mem_write(0x7eb000, game[-1536:])
+        cpu.mem_write(0x7eb000, game[-2048:])
         calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5,
                  0x13dc: 5, 0x414: 1, 0x600: 2, 0x420: 1, 0x428: 1}
         def paint(machine, address, size, context):
@@ -226,12 +226,97 @@ def check_dashboard(game, theme):
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
 
 
+def check_report(game):
+    """Run the report paint return with read-only list messages."""
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, 0x500000)
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
+    cpu.mem_write(0x7eb000, game[-2048:])
+    cpu.reg_write(UC_X86_REG_EBP, 0x810000)
+    cpu.reg_write(UC_X86_REG_ESP, 0x800000)
+    cpu.mem_write(0x810000-0x88, struct.pack('<I', 345))
+    calls = {0x5f0:2, 0x660:4, 0x614:1, 0x454:4, 0x5ec:3, 0x13dc:5, 0x13d8:4}
+    prefix = b'COMPANY'.ljust(104)
+    rows = (b' ', prefix+b'@C0163', prefix+b'123456', prefix+b'@C016X',
+            prefix+b'@C0163  ', b'@C0163', prefix+b'@C0163 more',
+            b'x'*300, b'x'*104+b'@C0163', b'')
+    def api(machine, address, size, context):
+        slot = address - 0x770000
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
+        result = 1
+        if slot == 0x5f0:
+            machine.mem_write(args[1], struct.pack('<4I',0,0,800,140))
+        elif slot == 0x660:
+            hwnd, msg, index, buf = args
+            assert hwnd == 123
+            if msg == 0x18e:
+                result = top
+            elif msg == 0x188:
+                result = selected
+            elif msg == 0x198:
+                y = 14*(index-top)
+                if index >= len(rows):
+                    result = -1
+                else:
+                    machine.mem_write(buf, struct.pack('<4I',0,y,800,y+14))
+            elif msg in (0x18a,0x189):
+                result = len(rows[index])
+                if msg == 0x189:
+                    assert result < 256
+                    machine.mem_write(buf, rows[index]+b'\0')
+            else:
+                raise AssertionError(msg)
+        elif slot == 0x614:
+            assert args == (13,)
+            result = 678
+        elif slot == 0x454:
+            assert machine.mem_read(args[1], args[2]) == prefix
+            machine.mem_write(args[3], struct.pack('<2I',728,14))
+        elif slot == 0x5ec:
+            fills.append((*struct.unpack('<4I',machine.mem_read(args[1],16)),args[2]))
+        elif slot == 0x13dc:
+            clips.append(args[1:])
+        elif slot == 0x13d8:
+            offsets.append(args)
+        machine.reg_write(UC_X86_REG_EAX, result & 0xffffffff)
+
+    for slot, argc in calls.items():
+        cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
+        cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
+    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x772000)
+    for msg, top, selected in [(0x134,0,-1),(0x134,0,0),(0x134,0,1),(0x134,0,2),
+                               (0x134,2,4),(0x134,3,7),(0x134,2,1),(0x138,0,-1)]:
+        fills, clips, offsets = [], [], []
+        cpu.mem_write(0x81000c, struct.pack('<3I', msg,42,123))
+        cpu.emu_start(0x4181e6, 0x418391, count=3000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x418391
+        assert cpu.reg_read(UC_X86_REG_ESP) == 0x800000
+        if msg != 0x134:
+            assert not (fills or clips or offsets)
+            continue
+        expected = [(0,0,5,140,345)]
+        masked = []
+        for index in range(top, len(rows)):
+            y = (index-top)*14
+            brush = 678 if index == selected else 345
+            if index == selected:
+                expected.append((0,y,5,y+14,brush))
+            if index in (0,1,4):
+                rect = (0 if index == 0 else 733,y,800,y+14)
+                expected.append((*rect,brush))
+                masked.append(rect)
+        assert fills == expected, fills
+        assert clips == masked
+        assert offsets == [(42,5,0,0)]
+
+
 def check_commodity(game):
     """Only disabled desk buttons receive custom drawing."""
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(0x400000, 0x500000)
     cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
-    cpu.mem_write(0x7eb000, game[-1536:])
+    cpu.mem_write(0x7eb000, game[-2048:])
     cpu.reg_write(UC_X86_REG_EBP, 0x810000)
     cpu.reg_write(UC_X86_REG_ESP, 0x800000)
     calls = {0x5fc:1, 0x618:2, 0x5f0:2, 0x620:3, 0x454:4, 0x614:1,
@@ -404,4 +489,5 @@ if __name__ == '__main__':
             if theme == 'light':
                 check_newspaper(game)
                 check_commodity(game)
-    print('Passed dashboard, commodity layout, disabled button and text offset checks.')
+                check_report(game)
+    print('Passed dashboard, report masking, commodity layout, disabled button and text offset checks.')

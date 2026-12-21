@@ -17,8 +17,8 @@ outlines for clickable text controls. A one-pixel rule sits above each
 salmon group caption.
 The quote panel draws fixed row separators at its tested CrossOver height
 (418–420 pixels) and skips them at other sizes. The teal button starts or
-stops the ticker. Headings, buttons, news, the active company
-and financial amounts use bold PT Serif. Labels, streaming company names
+stops the ticker. Headings, buttons, news, the active company,
+financial amounts and streaming company names use bold PT Serif. Labels
 and the startup quote use regular weight. The ticker stays monospaced.
 The light skin requests grayscale antialiasing for these serif fonts without changing
 system smoothing settings. QM alerts also use regular PT Serif. Reports retain their fixed-width font.
@@ -194,22 +194,23 @@ and themes. The installer itself needs no extra packages.
 The engine builds from verified local bytes. The `assets/` directory includes
 assembly for hotkeys, font initialization, dashboard text and monthly charts.
 `assets/dashboard.txt` contains the hexadecimal bytes of the `.text` section
-assembled from `assets/dashboard.s`. The light build appends a 1,536-byte
+assembled from `assets/dashboard.s`. The light build appends a 2,048-byte
 read-only executable section named `.paint` from `assets/gazette.txt`,
 assembled from `assets/gazette.s`. It extends the dashboard color handler
 for the stock price, balance sheet, status fields, news list and native Go
 button. The light theme uses 13px bold PT Serif for section captions.
 News separators appear only at the tested 15px row height to avoid clipping
-other fonts. The button keeps
-its default action and reports its focus and pressed states to the painter.
+other fonts. The Go button keeps its default action and reports its focus and pressed states to the painter.
 The Commodity Trading Desk uses dark ink on salmon for the selected commodity.
 Its disabled buttons use the system gray text color and retain their native
 disabled state. The light theme uses flat buttons in the transaction, commodity,
 report and stock chart dialogs. Report lists retain their fixed-width font and
-original row text, including company selection markers. Quote names use a
+original row text, including company selection markers. The report painter
+masks only space-padded trailing `@C` codes with four digits at column 101 or
+later. It masks the focus outline on an empty first row and extends the native
+selection color through the five-pixel text inset. Report generation and printing retain the original text. Quote names use a
 single line and stop before the price column.
-Most text
-patches list hexadecimal file offsets and replacement bytes. Skin offsets use
+Most text patches list hexadecimal file offsets and replacement bytes. Skin offsets use
 the expanded layout from `engine.skin`. The chart file `assets/charts.txt`
 uses virtual addresses from the section names in `assets/charts.s`. The BGR
 files contain replacement dashboard artwork. No game installation, saves,

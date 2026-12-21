@@ -260,6 +260,16 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Review preview, before full-width report selection.
+            '8f7bc4862e6445605e3f9f844fb4b42c689365432e18ff902038b2c1b6679375': ['skin'],
+            '4c08bbd6619c24f9c69b60105a28f875dca6856c427d0ead8d267c7e19ed8500': ['skin', 'hotkeys'],
+            '0b27478ed5b67cb48aaf07aead033a9018c9772a45bd6343029592535f4d4cb9': ['skin', 'icon'],
+            '93103d0769409a76df2ab58167433b0843cd2160c7d205ec85effcb461597506': ['skin', 'hotkeys', 'icon'],
+            # Tribune checkpoint, before report list padding and masking.
+            'd669292f9d179ffed68119aa2d0c97f42646cf8813023fde06987a3a52144ea5': ['skin'],
+            '417fe2255f4bbb9cb375dee4fa4b820dfac6ebb68cb1c92a0e4270d3a37c6f85': ['skin', 'hotkeys'],
+            '7d1840517ff03b41a3d8f742aae69280a0f7033478963a2bc7a697a406e53c19': ['skin', 'icon'],
+            '5cfd9f0a55c2f9b9135dc6b728bf8a9037332d0436ad1b1109b341c509a8c87b': ['skin', 'hotkeys', 'icon'],
             # Dispatch checkpoint, before the secondary window refinements.
             'de03cd53f5d533c83c16c600a3794ebc29466169c6b3fb73f4c24ad9228c7403': ['skin'],
             'cb143f071ebeec2531fff665bf869cb92ffe27b1c20e275cb408747b126f92d3': ['skin', 'hotkeys'],

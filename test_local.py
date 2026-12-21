@@ -14,12 +14,12 @@ import palette
 
 def check_light_changes(dark, light):
     """Allow only presentation differences between otherwise identical builds."""
-    assert len(light) == len(dark) + 1536
+    assert len(light) == len(dark) + 2048
     assert light[0x240:0x248] == b'.paint\0\0'
     assert engine.read32(light, 0x254) == len(dark)
     assert engine.read32(light, 0x264) == 0x60000020
-    assert light[-1536:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(1536, b'\0')
-    normalized = bytearray(light[:-1536])
+    assert light[-2048:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(2048, b'\0')
+    normalized = bytearray(light[:-2048])
 
     def ignore(pos, length):
         normalized[pos:pos+length] = dark[pos:pos+length]
@@ -29,7 +29,7 @@ def check_light_changes(dark, light):
     link = engine.read32(light, 0x1dc)
     desc = link + engine.read32(light, 0x104) - 40
     assert engine.read32(light, desc) == 0x3eb3c0
-    assert light[link+0x13d8:link+0x13e4] == light[-576:-564]
+    assert light[link+0x13d8:link+0x13e4] == light[-1088:-1076]
     ignore(desc, 4)
     ignore(link+0x13d8, 12)
     ignore(0x2c1e27, 4)
@@ -42,6 +42,10 @@ def check_light_changes(dark, light):
     for pos in (0x2277d8,0x2277f9,0x22781a):
         ignore(pos, 1)
     ignore(0x227842, 4)
+    assert engine.read32(light, 0x16c68) == 401
+    assert 0x4181eb + engine.read32(light, 0x175e7) == 0x7eb600
+    ignore(0x16c68, 1)
+    ignore(0x175e7, 4)
     # No changes to report building, company selection or trading actions.
     for site in (*engine.TRANSACTION_BUTTONS, *engine.REPORT_BUTTONS,
                  *engine.CHART_BUTTONS, *engine.COMMODITY_BUTTONS):

@@ -487,3 +487,170 @@ inset:
     push esi
     call [edi+0x13d8]
     jmp cleanup
+
+# Shared report list 301, after its normal brush has been selected.
+# Read only visible list rows. No changes to the strings or selection.
+.org 1536
+report:
+    cmp dword ptr [ebp+12],0x134   # WM_CTLCOLORLISTBOX
+    jne report_done
+    call report_base
+report_base:
+    pop edi
+    .set report_api,0x760000-0x7eb000-(report_base-start)
+    lea edi,[edi+report_api]
+    mov esi,[ebp+16]
+    sub esp,304                    # RECT, client, index, SIZE, 256 byte text
+    mov ebx,esp
+    lea eax,[ebx+16]
+    push eax
+    push dword ptr [ebp+20]
+    call [edi+0x5f0]
+    test eax,eax
+    jz report_free
+    # Cover the exposed paper margin before offsetting the viewport.
+    mov dword ptr [ebx+24],5
+    push dword ptr [ebp-0x88]
+    lea eax,[ebx+16]
+    push eax
+    push esi
+    call [edi+0x5ec]
+    push 0
+    push 0
+    push 0x188                     # LB_GETCURSEL, snapshot once per paint
+    call list_msg
+    mov [ebx+24],eax               # reuse the margin RECT's right edge
+    push 0
+    push 0
+    push 0x18e                     # LB_GETTOPINDEX
+    call list_msg
+    test eax,eax
+    js report_pad
+    mov [ebx+32],eax
+    mov dword ptr [ebx+44],64      # cap work on unexpected metrics
+report_row:
+    push ebx
+    push dword ptr [ebx+32]
+    push 0x198                     # LB_GETITEMRECT
+    call list_msg
+    test eax,eax
+    jle report_pad
+    mov eax,[ebx+4]
+    cmp eax,[ebx+28]
+    jge report_pad
+    # Native selection starts at the shifted origin. Extend it into
+    # the inset before drawing text, including on long or clipped rows.
+    mov eax,[ebx+24]
+    cmp eax,[ebx+32]
+    jne read_row
+    push 13                        # COLOR_HIGHLIGHT
+    call [edi+0x614]
+    push dword ptr [ebx+8]
+    mov dword ptr [ebx+8],5
+    push eax
+    push ebx
+    push esi
+    call [edi+0x5ec]
+    pop dword ptr [ebx+8]
+read_row:
+    push 0
+    push dword ptr [ebx+32]
+    push 0x18a                     # LB_GETTEXTLEN, including possible overestimate
+    call list_msg
+    cmp eax,255
+    ja report_next
+    lea eax,[ebx+48]
+    push eax
+    push dword ptr [ebx+32]
+    push 0x189                     # LB_GETTEXT into scratch only
+    call list_msg
+    cmp eax,255
+    ja report_next
+trim:
+    test eax,eax
+    jz blank
+    cmp byte ptr [ebx+47+eax],32
+    jne suffix
+    dec eax
+    jmp trim
+blank:
+    # Mask only the empty leading spacer. Its background still follows
+    # native selection when the user arrows back to the first row.
+    cmp dword ptr [ebx+32],0
+    jne report_next
+    jmp row_background
+suffix:
+    # Only a padded trailing @C plus four digits after column 100.
+    # Never clip arbitrary data at a fixed screen coordinate.
+    cmp eax,106
+    jb report_next
+    sub eax,6
+    cmp dword ptr [ebx+44+eax],0x20202020
+    jne report_next
+    cmp word ptr [ebx+48+eax],0x4340
+    jne report_next
+    mov ecx,4
+digits:
+    # Check the final four bytes in reverse.
+    lea edx,[ebx+49+eax]
+    mov dl,[edx+ecx]
+    sub dl,48
+    cmp dl,9
+    ja report_next
+    loop digits
+    lea ecx,[ebx+36]
+    push ecx
+    push eax
+    lea eax,[ebx+48]
+    push eax
+    push esi
+    call [edi+0x454]               # Measure in the actual list font
+    test eax,eax
+    jz report_next
+    mov eax,[ebx+36]
+    add eax,5
+    add [ebx],eax
+    cmp eax,[ebx+8]
+    jge report_next
+row_background:
+    mov eax,[ebx+24]
+    cmp eax,[ebx+32]
+    jne mask
+    push 13                        # preserve selected-row highlight
+    call [edi+0x614]
+    jmp cover
+mask:
+    mov eax,[ebp-0x88]
+cover:
+    push eax
+    push ebx
+    push esi
+    call [edi+0x5ec]
+    test eax,eax
+    jz report_next
+    push dword ptr [ebx+12]
+    push dword ptr [ebx+8]
+    push dword ptr [ebx+4]
+    push dword ptr [ebx]
+    push esi
+    call [edi+0x13dc]              # ExcludeClipRect on this DC only
+report_next:
+    inc dword ptr [ebx+32]
+    dec dword ptr [ebx+44]
+    jnz report_row
+report_pad:
+    push 0
+    push 0
+    push 5
+    push esi
+    call [edi+0x13d8]
+report_free:
+    add esp,304
+report_done:
+    .byte 0xe9
+    .long 0x418391-0x7eb000-(.-start)-4
+list_msg:
+    pop edx
+    push dword ptr [ebp+20]
+    push edx
+    jmp [edi+0x660]                # SendMessageA
