@@ -82,7 +82,7 @@ def check_dashboard(game, theme):
     buttons = {125,126,127,128,129,130,131,132,134}
     amounts = {208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
     if theme == 'light':
-        cpu.mem_write(0x7eb000, game[-1024:])
+        cpu.mem_write(0x7eb000, game[-1536:])
         calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5,
                  0x13dc: 5, 0x414: 1, 0x600: 2, 0x420: 1, 0x428: 1}
         def paint(machine, address, size, context):
@@ -148,6 +148,8 @@ def check_dashboard(game, theme):
             sp = machine.reg_read(UC_X86_REG_ESP)
             dest, = struct.unpack('<I', machine.mem_read(sp+8, 4))
             dims = (509,107) if cid == 205 else (33,20)
+            if cid in (244,246,249):
+                dims = (43,34)
             machine.mem_write(dest, struct.pack('<4I', 0, 0, *dims))
         cpu.hook_add(UC_HOOK_CODE, rect, begin=0x820010, end=0x820010)
         cid = 121
@@ -156,6 +158,14 @@ def check_dashboard(game, theme):
         cpu.emu_start(0x408ff0, 0x40969d, count=180)
         assert cpu.reg_read(UC_X86_REG_ESP) == stack
         assert fills == [345] and offsets == [(42, 8, 0, 0)]
+        for cid in (244,246,249):
+            offsets.clear()
+            fills.clear()
+            cpu.emu_start(0x408ff0, 0x40969d, count=180)
+            assert cpu.reg_read(UC_X86_REG_ESP) == stack
+            assert fills == [345] and offsets == [(42,0,2,0)]
+        for site in (0x2f37,0x2fa4,0x4a1a,0x4a8a,0x4afa):
+            assert engine.read32(game, site+1) & 0x301 == 0x301
         for cid, msg, state in [(120,0x138,0),(141,0x138,0),(205,0x134,15),
                                 (205,0x134,17),(234,0x134,15)]:
             clips, brushes = [], []
@@ -214,6 +224,68 @@ def check_dashboard(game, theme):
                 assert fills == ([brush] if brush and cid in buttons | amounts else [])
             expected = (0, 4 if theme == 'light' else 3) if cid in buttons else (-3, 0)
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
+
+
+def check_commodity(game):
+    """Only disabled desk buttons receive custom drawing."""
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, 0x500000)
+    cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
+    cpu.mem_write(0x7eb000, game[-1536:])
+    cpu.reg_write(UC_X86_REG_EBP, 0x810000)
+    cpu.reg_write(UC_X86_REG_ESP, 0x800000)
+    calls = {0x5fc:1, 0x618:2, 0x5f0:2, 0x620:3, 0x454:4, 0x614:1,
+             0x5ec:3, 0x610:1, 0x47c:2, 0x4a0:2, 0x4b0:5, 0x13dc:5}
+
+    def api(machine, address, size, context):
+        slot = address - 0x770000
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
+        result = 1
+        if slot == 0x5fc:
+            result = cid
+        elif slot == 0x618:
+            assert args == (123, 0xfffffff0)
+            result = 0x58010000 if disabled else 0x50010000
+        elif slot == 0x5f0:
+            machine.mem_write(args[1], struct.pack('<4I', 0,0,112,24))
+        elif slot == 0x620:
+            machine.mem_write(args[1], caption + b'\0')
+            result = len(caption)
+        elif slot == 0x454:
+            assert machine.mem_read(args[1], args[2]) == caption.replace(b'&', b'')
+            machine.mem_write(args[3], struct.pack('<2I', 80,15))
+        elif slot in (0x614, 0x610):
+            result = args[0]
+        elif slot == 0x5ec:
+            fills.append(args[2])
+        elif slot == 0x47c:
+            assert args == (42,15)
+        elif slot == 0x4a0:
+            assert args == (42,17)
+        elif slot == 0x4b0:
+            assert args[:3] == (42,16,4)
+            assert machine.mem_read(args[3], args[4]) == caption.replace(b'&', b'')
+        elif slot == 0x13dc:
+            clips.append(args)
+        machine.reg_write(UC_X86_REG_EAX, result)
+
+    for slot, argc in calls.items():
+        cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
+        cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
+    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x772000)
+    for cid in (540,542,545,546,548,556,558):
+        caption = b'&COVER SHORT' if cid == 546 else b'SE&LL SHORT'
+        for disabled in (True,False):
+            for msg in (0x135,0x138):
+                clips, fills = [], []
+                cpu.mem_write(0x81000c, struct.pack('<3I', msg,42,123))
+                cpu.emu_start(0x628441, 0x6286cc, count=500)
+                assert cpu.reg_read(UC_X86_REG_EIP) == 0x6286cc
+                assert cpu.reg_read(UC_X86_REG_ESP) == 0x800000
+                draw = msg == 0x135 and disabled and cid in range(542,557,2)
+                assert clips == ([(42,0,0,112,24)] if draw else [])
+                assert fills == ([16,15] if draw else [])
 
 
 def check_newspaper(game):
@@ -331,4 +403,5 @@ if __name__ == '__main__':
             check_dashboard(game, theme)
             if theme == 'light':
                 check_newspaper(game)
-    print('Passed dashboard news, commodity layout and text offset checks.')
+                check_commodity(game)
+    print('Passed dashboard, commodity layout, disabled button and text offset checks.')

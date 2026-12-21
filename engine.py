@@ -143,13 +143,13 @@ def dashboard_accents(data):
     require(data[0x86:0x88] == b'\x05\0' and data[0x240:0x268] == bytes(40)
             and read32(data, 0xd0) == 0x3eb000 and len(data) % 512 == 0
             and read32(data, 0x22c) + read32(data, 0x228) == len(data)
-            and len(code) == 1012, 'Unexpected paint section layout')
+            and len(code) == 1460, 'Unexpected paint section layout')
     data[0x86] = 6
-    write32(data, 0x9c, read32(data, 0x9c) + 1024)
+    write32(data, 0x9c, read32(data, 0x9c) + 1536)
     write32(data, 0xd0, 0x3ec000)
     struct.pack_into('<8s8I', data, 0x240, b'.paint', len(code), 0x3eb000,
-                     1024, len(data), 0, 0, 0, 0x60000020)
-    data.extend(code.ljust(1024, b'\0'))
+                     1536, len(data), 0, 0, 0, 0x60000020)
+    data.extend(code.ljust(1536, b'\0'))
 
     # Extend only our GDI descriptor. Preserve the viewport IAT slot and
     # use the next one for ExcludeClipRect. Names live at .paint + 960.
@@ -168,6 +168,13 @@ def dashboard_accents(data):
             'Unexpected dashboard display setup')
     write32(data, 0x2c1e27, 0x7eb300 - 0x6c2a2b)
     struct.pack_into('<BI', data, 0x4cdc, 104, 205)
+
+    # Commodity selection field 540 uses ink on salmon. Only its dialog's
+    # color return branches to the disabled button painter in .paint.
+    control_colors(data, 0x2277d8, 0, 22, 19, 32)
+    require(data[0x227841:0x227846] == bytes.fromhex('e986020000'),
+            'Unexpected commodity color return')
+    write32(data, 0x227842, 0x7eb400 - 0x628446)
 
     # Only the dashboard WM_CTLCOLOR return path. The default Go button
     # keeps its original class, style, ID and input handlers.
@@ -249,6 +256,11 @@ def newspaper_dashboard(data, shortcuts):
         require(data[site] == 104 and style in (0x58400101, 0x58400301, 0x50400101),
                 'Unexpected static button')
         data[site+3] = 0x80  # WS_BORDER replaces WS_DLGFRAME
+    # Single-line quote actions use native vertical centering like Chart
+    # and Cheat. The two-line actions use the paint inset instead.
+    for site in (0x4a1a, 0x4a8a, 0x4afa):
+        require(read32(data, site+1) == 0x50800101, 'Unexpected quote action')
+        data[site+2] |= 2  # SS_CENTERIMAGE
     # A one-pixel frame gives the two-line captions an extra pixel per side.
     require(data[0x2c21b4:0x2c21b8] == bytes.fromhex('6a036a00'), 'Unexpected caption inset')
     data[0x2c21b5] = 4
@@ -286,7 +298,7 @@ def newspaper_dashboard(data, shortcuts):
     # Only the WM_SETFONT operands. Preserve the quote controls' original
     # styles, price alignment, click targets and update routines.
     for site, old, new in [(0x4d2d, 8, 0),
-                           *((i, 7, 6) for i in QUOTE_NAMES),
+                           *((i, 7, 0) for i in QUOTE_NAMES),
                            *((i, 7, 0) for i in QUOTE_PRICES)]:
         require(data[site-4:site+6] == struct.pack('<6BI', 80,106,48,106,old,187,0x6c4000),
                 'Unexpected news or quote font')

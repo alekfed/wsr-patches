@@ -23,6 +23,8 @@ base:
     je button
     cmp dword ptr [ebp+12],0x134
     je news
+    jmp two_lines
+other_static:
     cmp eax,121                   # Industry Group caption
     je industry
     cmp eax,120                   # next earnings
@@ -329,3 +331,159 @@ font:
     .asciz "OffsetViewportOrgEx"
     .short 0
     .asciz "ExcludeClipRect"
+
+# Commodity Trading Desk WM_CTLCOLOR return path only. Leave native
+# drawing alone for enabled buttons and all other controls.
+.org 1024
+commodity:
+    cmp dword ptr [ebp+12],0x135
+    jne desk_done
+    call desk_base
+desk_base:
+    pop edi
+    .set desk_api,0x760000-0x7eb000-(desk_base-start)
+    lea edi,[edi+desk_api]
+    push dword ptr [ebp+20]
+    call [edi+0x5fc]
+    sub eax,542
+    cmp eax,14
+    ja desk_done
+    test al,1
+    jnz desk_done
+    push -16                      # GWL_STYLE, read only
+    push dword ptr [ebp+20]
+    call [edi+0x618]
+    test eax,0x08000000           # WS_DISABLED
+    jz desk_done
+    mov esi,[ebp+16]
+    sub esp,92                    # RECT, SIZE, length and caption
+    mov ebx,esp
+    push ebx
+    push dword ptr [ebp+20]
+    call [edi+0x5f0]
+    test eax,eax
+    jz desk_free
+    push 64
+    lea eax,[ebx+28]
+    push eax
+    push dword ptr [ebp+20]
+    call [edi+0x620]              # read the current caption
+    test eax,eax
+    jz desk_free
+    cmp eax,63
+    jae desk_free
+    # Strip mnemonic markers only in the temporary display copy.
+    xor ecx,ecx
+    xor edx,edx
+copy_label:
+    mov al,[ebx+28+ecx]
+    inc ecx
+    test al,al
+    jz measure
+    cmp al,38
+    je copy_label
+    mov [ebx+28+edx],al
+    inc edx
+    jmp copy_label
+measure:
+    mov [ebx+24],edx
+    lea eax,[ebx+16]
+    push eax
+    push edx
+    lea eax,[ebx+28]
+    push eax
+    push esi
+    call [edi+0x454]
+    test eax,eax
+    jz desk_free
+    push 16                       # subdued outline
+    call desk_fill
+    inc dword ptr [ebx]
+    inc dword ptr [ebx+4]
+    dec dword ptr [ebx+8]
+    dec dword ptr [ebx+12]
+    push 15                       # paper
+    call desk_fill
+    mov [ebp-0x88],eax
+    push 15
+    call [edi+0x610]
+    push eax
+    push esi
+    call [edi+0x47c]
+    push 17                       # COLOR_GRAYTEXT
+    call [edi+0x610]
+    push eax
+    push esi
+    call [edi+0x4a0]
+    push dword ptr [ebx+24]
+    lea eax,[ebx+28]
+    push eax
+    mov eax,[ebx+12]
+    inc eax
+    sub eax,[ebx+20]
+    sar eax,1
+    push eax
+    mov eax,[ebx+8]
+    inc eax
+    sub eax,[ebx+16]
+    sar eax,1
+    push eax
+    push esi
+    call [edi+0x4b0]
+    test eax,eax
+    jz desk_free
+    # Keep Wine's embossed text out of this paint DC.
+    inc dword ptr [ebx+12]
+    inc dword ptr [ebx+8]
+    push dword ptr [ebx+12]
+    push dword ptr [ebx+8]
+    push 0
+    push 0
+    push esi
+    call [edi+0x13dc]
+desk_free:
+    add esp,92
+desk_done:
+    .byte 0xe9
+    .long 0x6286cc-0x7eb000-(.-start)-4
+desk_fill:
+    push dword ptr [esp+4]
+    call [edi+0x614]
+    push eax
+    push eax
+    push ebx
+    push esi
+    call [edi+0x5ec]
+    pop eax
+    ret 4
+
+# Center the three 30px, two-line captions in their 34px clients.
+two_lines:
+    cmp eax,244
+    je inset
+    cmp eax,246
+    je inset
+    cmp eax,249
+    jne other_static
+inset:
+    mov eax,[ebp-0x88]
+    test eax,eax
+    jz resume
+    sub esp,20
+    mov ebx,esp
+    call setup
+    jz cleanup
+    push dword ptr [ebx+16]
+    push ebx
+    push esi
+    call [edi+0x5ec]
+    mov eax,[ebx+12]
+    sub eax,30
+    jle cleanup
+    shr eax,1
+    push 0
+    push eax
+    push 0
+    push esi
+    call [edi+0x13d8]
+    jmp cleanup

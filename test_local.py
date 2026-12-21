@@ -14,12 +14,12 @@ import palette
 
 def check_light_changes(dark, light):
     """Allow only presentation differences between otherwise identical builds."""
-    assert len(light) == len(dark) + 1024
+    assert len(light) == len(dark) + 1536
     assert light[0x240:0x248] == b'.paint\0\0'
     assert engine.read32(light, 0x254) == len(dark)
     assert engine.read32(light, 0x264) == 0x60000020
-    assert light[-1024:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(1024, b'\0')
-    normalized = bytearray(light[:-1024])
+    assert light[-1536:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(1536, b'\0')
+    normalized = bytearray(light[:-1536])
 
     def ignore(pos, length):
         normalized[pos:pos+length] = dark[pos:pos+length]
@@ -29,7 +29,7 @@ def check_light_changes(dark, light):
     link = engine.read32(light, 0x1dc)
     desc = link + engine.read32(light, 0x104) - 40
     assert engine.read32(light, desc) == 0x3eb3c0
-    assert light[link+0x13d8:link+0x13e4] == light[-64:-52]
+    assert light[link+0x13d8:link+0x13e4] == light[-576:-564]
     ignore(desc, 4)
     ignore(link+0x13d8, 12)
     ignore(0x2c1e27, 4)
@@ -38,6 +38,10 @@ def check_light_changes(dark, light):
     assert engine.read32(light, 0x6d077) == 0x50000000
     assert engine.read32(dark, 0x6d077) == 0x50000001
     ignore(0x6d077, 1)
+    assert light[0x2277d8:0x22781b:33] == bytes([19,32,32])
+    for pos in (0x2277d8,0x2277f9,0x22781a):
+        ignore(pos, 1)
+    ignore(0x227842, 4)
     # COLORREF operands, dashboard heading colors and LOGFONTA face names.
     for pos in (0x945f, 0x9485, 0x950f, 0x956c, 0x959c, 0x9602, 0x962f,
                 0x965c, 0x968c, 0x96e9, 0x97e5, 0x9a68):
@@ -54,13 +58,17 @@ def check_light_changes(dark, light):
     assert light[0x5336:0x5336+67:33] == bytes([15, 9, 9])
     assert light[0x4e1c] == 7
     for pos in (0x4d2d, 0x1dc4c6, 0x1dca17, 0x1dd7a5, 0x1dc0ee, 0x1dcac1, 0x1dd84f):
-        assert light[pos] == (6 if pos in (0x1dc4c6, 0x1dca17, 0x1dd7a5) else 0)
+        assert light[pos] == 0
         ignore(pos, 1)
     for site in engine.NATIVE_BUTTONS:
         assert engine.read32(light,site+1) == engine.read32(dark,site+1) | 0x8000
         ignore(site+2, 1)
     for site in engine.STATIC_BUTTONS + engine.STATUS_FIELDS:
-        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ (0x400000 if site in (0x2b80,0x2d14) else 0xc00000)
+        mask = 0x400000 if site in (0x2b80,0x2d14) else 0xc00000
+        if site in (0x4a1a, 0x4a8a, 0x4afa):
+            mask |= 0x200
+            ignore(site+2, 1)
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ mask
         ignore(site+3, 1)
     assert light[0x2c21b5] == 4
     ignore(0x2c21b5, 1)
