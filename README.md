@@ -7,38 +7,39 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 
 ## Trading desk themes
 
-See the [Proof checkpoint and dark theme handoff](DARK_THEME_HANDOFF.md).
+Choose `--theme light` for Proof, `--theme dark` for Evening Edition 02, or
+`--theme system` to [follow macOS appearance at launch](#follow-macos-appearance-at-launch).
+Both screenshots show Worthington Industries on the same game date in CrossOver.
 
-![Newspaper light masthead](screenshots/press-banner.png)
+### Proof · Light
 
-Proof (`proof-light-checkpoint`) is the approved light theme. It uses salmon paper, warm outlines, black serif lettering and teal
-and red prices. The masthead and news title use the supplied design at the
-original bitmap dimensions. The news list, ticker and quote controls keep
-their existing behavior. The dashboard uses flat push buttons and single
-outlines for clickable text controls. A one-pixel rule sits above each
-salmon group caption.
-The quote panel draws fixed row separators at its tested CrossOver height
-(418–420 pixels) and skips them at other sizes. The teal button starts or
-stops the ticker. Headings, buttons, news, the active company,
-financial amounts and streaming company names use bold PT Serif. Labels
-and the startup quote use regular weight. The ticker stays monospaced.
-Both skins request grayscale antialiasing for these serif fonts without changing
-system smoothing settings. QM alerts also use regular PT Serif. Reports retain their fixed-width font.
+Salmon paper, dark serif lettering and warm outlines frame the news and quotes.
+Teal marks gains and deep red marks losses.
 
-![Newspaper news title](screenshots/press-headline.png)
+![Proof Trading Desk with Worthington Industries selected, financial headlines and streaming quotes](screenshots/proof-desk.png)
 
-Evening Edition 02 is the approved dark theme (`evening-dark-checkpoint`).
-It pairs charcoal paper and ivory ink
-with warm heading strips, taupe outlines, pale teal gains and soft red losses.
-Selections, Go and the ticker switch use light lettering on deep teal.
-With hotkeys enabled, press the
-underlined letter on any of the nine [Quick Search buttons](HOTKEYS.md#quick-search)
-while the cursor is outside a text field.
+### Evening Edition 02 · Dark
 
-Both themes use consistent panel padding and button spacing. The balance
-sheet and commodity prices have right-aligned values. Quick Search captions
-and status fields are vertically centered, and the ticker stays on one line.
-These changes are included in the `skin` patch with or without hotkeys.
+Ivory lettering and taupe outlines sit on charcoal paper. Gains appear in pale
+teal and losses in soft red. Selections, Go and the ticker switch use light
+lettering on deep teal.
+
+![Evening Edition 02 Trading Desk with the same company, headlines and streaming quotes](screenshots/evening-desk.png)
+
+### Shared layout and controls
+
+The `skin` patch keeps the same layout with or without hotkeys. Both themes
+use flat buttons, single outlines and a fine rule above each section heading.
+Balance sheet and commodity values align to the right. The quote panel draws
+row separators only at the tested CrossOver height of 418–420 pixels.
+
+Headings, buttons, news, the active company, financial amounts and streaming
+company names use bold PT Serif. Labels, the startup quote and QM alerts use
+regular PT Serif. Both themes request grayscale antialiasing without changing
+system smoothing settings. Reports and the single-line ticker use fixed-width type.
+
+With hotkeys enabled, press the underlined letter on any of the nine
+[Quick Search buttons](HOTKEYS.md#quick-search) while the cursor is outside a text field.
 
 ## Install
 
@@ -87,7 +88,14 @@ every app in it. They run separately from the skin installer and its undo comman
 The `skin` option includes candlesticks for stocks, interest rates, bond yields,
 commodities and other monthly histories in both themes and chart sizes.
 
-Teal shows a rise and rose shows a fall. The wick shows the monthly high
+The two charts show the same monthly price history for Worthington Industries (WOR).
+Select either image to view it at full size.
+
+| Proof · Light | Evening Edition 02 · Dark |
+| --- | --- |
+| [![WOR monthly candlesticks on salmon paper](screenshots/proof-chart.png)](screenshots/proof-chart.png) | [![WOR monthly candlesticks on charcoal paper](screenshots/evening-chart.png)](screenshots/evening-chart.png) |
+
+Teal shows a rise and red shows a fall. The wick shows the monthly high
 and low. Each body ends at the monthly close and uses the previous close
 as an **estimated open** because the game supplies only high, low and close.
 A neutral mark indicates the first month of available history, a month after
@@ -183,6 +191,11 @@ its menu. Finder custom icon overrides may take precedence. The installer
 updates the matching launcher resources and leaves Finder overrides alone.
 
 ## Development
+
+The approved Git checkpoints are `proof-light-checkpoint` for Proof and
+`evening-dark-checkpoint` for Evening Edition 02. The
+[original handoff](DARK_THEME_HANDOFF.md) records the light baseline and
+the preview workflow used to develop the dark theme.
 
 Run `python3 test_local.py "/path/to/clean/wsr"` with original WSR.EXE and
 QM.EXE. The tests use temporary directories, exercise all patch combinations,
