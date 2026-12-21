@@ -126,6 +126,7 @@ def render(base, options, theme='dark'):
         secondary_fonts(data)
         if theme == 'light':
             newspaper_dashboard(data, 'hotkeys' in options)
+            secondary_windows(data)
     if 'icon' in options:
         icon(data)
     if 'skin' in options and theme == 'light':
@@ -295,14 +296,61 @@ def newspaper_dashboard(data, shortcuts):
     require(data[0x2c1de8:0x2c1df4] == bytes.fromhex('6a00536a3050ff95a9dc0900'),
             'Unexpected label font loop')
     struct.pack_into('<Bi', data, 0x2c1de8, 0xe9, 0x2c20da-0x2c1ded)
-    # Only the WM_SETFONT operands. Preserve the quote controls' original
-    # styles, price alignment, click targets and update routines.
+    # Quote names begin at x=507, prices at 617. Keep one dialog unit
+    # between columns. Long words can clip but never wrap onto a hidden row.
+    for site in (0x1dc493, 0x1dc9dd, 0x1dd76b):
+        style = b'\x6a\x00' if site == 0x1dc493 else bytes.fromhex('6800010050')
+        require(data[site-1:site+3+len(style)] == bytes.fromhex('6a686a0a') + style,
+                'Unexpected quote name geometry')
+        data[site] = 109
+        data[site+4] = 12  # SS_LEFTNOWORDWRAP, preserve SS_NOTIFY
+
+    # Only the WM_SETFONT operands.
     for site, old, new in [(0x4d2d, 8, 0),
                            *((i, 7, 0) for i in QUOTE_NAMES),
                            *((i, 7, 0) for i in QUOTE_PRICES)]:
         require(data[site-4:site+6] == struct.pack('<6BI', 80,106,48,106,old,187,0x6c4000),
                 'Unexpected news or quote font')
         data[site] = new
+
+
+# Native button style operands, limited to the reviewed dialogs.
+TRANSACTION_BUTTONS = (0x14b0b, 0x14b91, 0x14c24, 0x14cb7, 0x14d4a, 0x14dd5,
+                       0x14e60, 0x14eee, 0x14f7c, 0x1500a, 0x15098, 0x15126,
+                       0x151b4, 0x15242, 0x152d0, 0x154bb, 0x15531, 0x155a7)
+REPORT_BUTTONS = (0x169f7, 0x16ab3, 0x16e85, 0x16f22)
+CHART_BUTTONS = (0x21433f, 0x21467d)
+COMMODITY_BUTTONS = (0x2270ec, 0x227158, 0x2271c4, 0x227230, 0x22729c,
+                     0x227352, 0x2273c1, 0x227430)
+
+
+def secondary_windows(data):
+    for site in (*TRANSACTION_BUTTONS, *REPORT_BUTTONS, *CHART_BUTTONS, *COMMODITY_BUTTONS):
+        style = 0x50010001 if site in (0x15531, 0x16e85, 0x16f22) else 0x50010000
+        require(data[site] == 104 and read32(data, site+1) == style,
+                f'Unexpected secondary button at {site:#x}')
+        data[site+2] |= 0x80  # BS_FLAT, keep default and tab flags
+
+    # Static advice title and report recommendation. Keep the latter's
+    # notification flag and all recommendation-dependent captions.
+    for site, old in ((0x1533f, 0x50400001), (0x16927, 0x50400101)):
+        require(data[site] == 104 and read32(data, site+1) == old,
+                'Unexpected secondary caption')
+        write32(data, site+1, (old & ~0x400000) | 0x800200)
+    control_colors(data, 0x15ae2, 14, 0, 14, 32)  # shaded advice heading
+
+    # Light paper for the advice edit and shared fixed-pitch report list.
+    for site in (0x15448, 0x16c77):
+        require(data[site:site+5] == bytes.fromhex('6800020000'), 'Unexpected text edge')
+        write32(data, site+1, 0x20000)  # WS_EX_STATICEDGE
+    for site in (0x15a2f, 0x15a4b, 0x15a67, 0x15a7a):
+        require(data[site:site+10] == bytes.fromhex('c78574ffffff20000000'),
+                'Unexpected advice color')
+        data[site+6] = 0
+    for site, table in ((0x175ad, 0x6c3f8c), (0x175ce, 0x6c3f18)):
+        require(data[site-1:site+6] == struct.pack('<BBBI', 106, 32, 187, table),
+                'Unexpected report background')
+        data[site] = 0
 
 
 def dashboard_layout(data, shortcuts):
@@ -630,7 +678,7 @@ def apply_palette(data, theme):
     c = THEMES[theme]
     recolor(data, [
         (0x945f,'141d26',c['base']), (0x9485,'142734',c['surface']),
-        (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['shadow']),
+        (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['grid'] if theme == 'light' else c['shadow']),
         (0x959c,'cbd7df',c['text']), (0x9602,'28658a',c['selection']),
         (0x962f,'5de0a7',c['gain']), (0x965c,'60d8c5',c['gain']),
         (0x968c,'ff7079',c['loss']), (0x96e9,'64e3bb',c['action']),

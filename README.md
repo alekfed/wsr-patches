@@ -204,7 +204,10 @@ other fonts. The button keeps
 its default action and reports its focus and pressed states to the painter.
 The Commodity Trading Desk uses dark ink on salmon for the selected commodity.
 Its disabled buttons use the system gray text color and retain their native
-disabled state.
+disabled state. The light theme uses flat buttons in the transaction, commodity,
+report and stock chart dialogs. Report lists retain their fixed-width font and
+original row text, including company selection markers. Quote names use a
+single line and stop before the price column.
 Most text
 patches list hexadecimal file offsets and replacement bytes. Skin offsets use
 the expanded layout from `engine.skin`. The chart file `assets/charts.txt`

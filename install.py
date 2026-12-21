@@ -260,6 +260,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Dispatch checkpoint, before the secondary window refinements.
+            'de03cd53f5d533c83c16c600a3794ebc29466169c6b3fb73f4c24ad9228c7403': ['skin'],
+            'cb143f071ebeec2531fff665bf869cb92ffe27b1c20e275cb408747b126f92d3': ['skin', 'hotkeys'],
+            '34a86b598b591a4f66731a2c358d071413e5e5fe46e13f12ee4f051f043f4a62': ['skin', 'icon'],
+            '890b04439e03cc182709537f3eda79cc0a6b86038cb831f4e09e4607f293d05e': ['skin', 'hotkeys', 'icon'],
             # Courier checkpoint, before commodity desk contrast fixes.
             '8c443b0e28d524f32c6b417f7bc734770ece11525da0d3520d96cddb4ffb2e13': ['skin'],
             '4288dc6fe0e71c8d0b0f1306834073b9db0ed919a0317f98aa4cc76dbe0c8161': ['skin', 'hotkeys'],

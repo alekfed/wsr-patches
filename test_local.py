@@ -42,6 +42,29 @@ def check_light_changes(dark, light):
     for pos in (0x2277d8,0x2277f9,0x22781a):
         ignore(pos, 1)
     ignore(0x227842, 4)
+    # No changes to report building, company selection or trading actions.
+    for site in (*engine.TRANSACTION_BUTTONS, *engine.REPORT_BUTTONS,
+                 *engine.CHART_BUTTONS, *engine.COMMODITY_BUTTONS):
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) | 0x8000
+        ignore(site+2, 1)
+    for site in (0x1533f, 0x16927):
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ 0xc00200
+        ignore(site+2, 2)
+    for site in (0x15448, 0x16c77):
+        assert engine.read32(light,site+1) == 0x20000
+        ignore(site+2, 2)
+    for site in (0x15a35, 0x15a51, 0x15a6d, 0x15a80, 0x175ad, 0x175ce):
+        assert light[site] == 0 and dark[site] == 32
+        ignore(site, 1)
+    for site in (0x15b03, 0x15b24):
+        assert light[site] == 32 and dark[site] == 0
+        ignore(site, 1)
+    for site in (0x1dc493, 0x1dc9dd, 0x1dd76b):
+        assert light[site] == 109 and 507 + light[site] < 617
+        assert light[site+4] == 12 and dark[site+4] == 0
+        ignore(site, 1)
+        ignore(site+4, 1)
+    assert light[0x956d:0x9570] == bytes.fromhex(palette.PRESS['grid'])
     # COLORREF operands, dashboard heading colors and LOGFONTA face names.
     for pos in (0x945f, 0x9485, 0x950f, 0x956c, 0x959c, 0x9602, 0x962f,
                 0x965c, 0x968c, 0x96e9, 0x97e5, 0x9a68):
