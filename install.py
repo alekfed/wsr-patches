@@ -260,6 +260,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Gazette checkpoint, before headline rules and larger headings.
+            'f4eca67f295b9dfb27445f76a513e705942293153ac6b24b3e7692d301c7bb9e': ['skin'],
+            'b823707314607fd0192b4c7840456d54f04ee9433b2c7266cbe8c6529d49dc47': ['skin', 'hotkeys'],
+            'c1d6b7d8fb98dbdcf26df8fc7dd35285bd26f7aa10b1b473450a8a502c7bf63b': ['skin', 'icon'],
+            '93501bd92727dd3c504e15eb1d6e8067d041fd831f5ef7565e13a328f140f926': ['skin', 'hotkeys', 'icon'],
             # Folio checkpoint, before the teal Go button.
             '200b15743bda46960e63989e1d06f073e66751168941d6648ff93d53674f42cf': ['skin'],
             'c38c342b375637c38bc2d148060f941eb897a297a88c33bfbb70df934b6e7d18': ['skin', 'hotkeys'],

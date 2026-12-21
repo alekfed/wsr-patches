@@ -4,6 +4,8 @@
 .text
 start:
     mov eax,[ebp+12]
+    cmp eax,0x134                 # WM_CTLCOLORLISTBOX
+    je identify
     cmp eax,0x135                 # WM_CTLCOLORBTN
     je identify
     cmp eax,0x138                 # WM_CTLCOLORSTATIC
@@ -19,6 +21,12 @@ base:
     mov esi,[ebp+16]              # control DC
     cmp dword ptr [ebp+12],0x135
     je button
+    cmp dword ptr [ebp+12],0x134
+    je news
+    cmp eax,120                   # next earnings
+    je status
+    cmp eax,141                   # date
+    je status
     cmp eax,176                   # stock price
     je field
     cmp eax,208
@@ -27,8 +35,13 @@ base:
     je field
     cmp eax,214
     je field
-    cmp eax,217
-    je field
+    cmp eax,217                   # Less Debt amount, regardless of sign
+    jne net
+    push 0x301ca2                 # same red as the label
+    push esi
+    call [edi+0x4a0]
+    jmp field
+net:
     cmp eax,218
     jne resume
 field:
@@ -144,3 +157,148 @@ fallback:
 finish:
     add esp,44
     jmp resume
+
+# Reserve just the pixels used for rules in the current paint DC.
+# Controls retain their original bounds, default text drawing and input.
+news:
+    cmp eax,205
+    jne resume
+    push 0                        # black ink on paper
+    push esi
+    call [edi+0x4a0]
+    push 0
+    push 0
+    push 0x1a1                    # LB_GETITEMHEIGHT
+    push dword ptr [ebp+20]
+    call [edi+0x660]
+    cmp eax,15                    # measured PT Serif row, two blank top pixels
+    jne resume
+    sub esp,20
+    mov ebx,esp
+    push 16                       # salmon
+    call setup
+    jz cleanup
+    mov dword ptr [ebx+4],15
+lines:
+    mov eax,[ebx+4]
+    cmp eax,90                    # six interior rules, no outer frame
+    ja cleanup
+    cmp eax,[ebx+12]
+    jae cleanup
+    push dword ptr [ebx+12]
+    inc eax
+    mov [ebx+12],eax
+    call rule
+    pop dword ptr [ebx+12]
+    add dword ptr [ebx+4],15
+    jmp lines
+status:
+    # Top fields have no native frame. Leave the shared horizontal
+    # divider to the lower fields' native one-pixel top edge.
+    sub esp,20
+    mov ebx,esp
+    push 6                        # COLOR_WINDOWFRAME
+    call setup
+    jz cleanup
+    push dword ptr [ebx+12]
+    mov dword ptr [ebx+12],1
+    call rule
+    pop dword ptr [ebx+12]
+    push dword ptr [ebx+8]
+    mov dword ptr [ebx+8],1
+    call rule
+    pop dword ptr [ebx+8]
+    mov eax,[ebx+8]
+    dec eax
+    mov [ebx],eax
+    call rule
+cleanup:
+    add esp,20
+    jmp resume
+setup:
+    # Client RECT and borrowed brush. Return ZF on failure.
+    push dword ptr [esp+4]
+    call [edi+0x614]
+    mov [ebx+16],eax
+    test eax,eax
+    jz endsetup
+    push ebx
+    push dword ptr [ebp+20]
+    call [edi+0x5f0]
+    test eax,eax
+endsetup:
+    ret 4
+rule:
+    push dword ptr [ebx+16]
+    push ebx
+    push esi
+    call [edi+0x5ec]
+    test eax,eax
+    jz skip
+    push dword ptr [ebx+12]
+    push dword ptr [ebx+8]
+    push dword ptr [ebx+4]
+    push dword ptr [ebx]
+    push esi
+    call [edi+0x13dc]             # ExcludeClipRect
+skip:
+    ret
+
+# Only the initial dashboard font pass. Cache one shared process-lifetime
+# font in unused .link padding, never allocate on repaint or combo changes.
+.org 768
+headings:
+    pushfd
+    pushad
+    call fontbase
+fontbase:
+    pop edi
+    .set api,0x760000-0x7eb000-(fontbase-start)
+    .set descriptor,font-fontbase
+    .set headings_list,ids-fontbase
+    lea esi,[edi+headings_list]
+    lea eax,[edi+descriptor]
+    lea edi,[edi+api]
+    mov ebx,[edi+0x1398]
+    test ebx,ebx
+    jnz next
+    push eax
+    call [edi+0x414]              # CreateFontIndirectA
+    test eax,eax
+    jz restored
+    mov ebx,eax
+    mov [edi+0x1398],eax
+next:
+    movzx eax,word ptr [esi]
+    add esi,2
+    test eax,eax
+    jz restored
+    push eax
+    push dword ptr [edi-0x9cad0]  # dashboard HWND at 0x6c3530
+    call [edi+0x600]              # GetDlgItem
+    test eax,eax
+    jz next
+    push 0
+    push ebx
+    push 0x30                     # WM_SETFONT
+    push eax
+    call [edi+0x660]
+    jmp next
+restored:
+    popad
+    popfd
+    .byte 0xe9
+    .long 0x6c29b0-0x7eb000-(.-start)-4
+ids:
+    .short 100,101,103,111,113,121,122,124,950,0
+font:
+    .long -13,0,0,0,700
+    .byte 0,0,0,1,0,0,4,0
+    .asciz "PT Serif"
+    .zero 23
+.org 960
+    .long 0x3eb3cc,0x3eb3e2,0
+    .short 0
+    .asciz "OffsetViewportOrgEx"
+    .short 0
+    .asciz "ExcludeClipRect"

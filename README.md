@@ -194,10 +194,13 @@ and themes. The installer itself needs no extra packages.
 The engine builds from verified local bytes. The `assets/` directory includes
 assembly for hotkeys, font initialization, dashboard text and monthly charts.
 `assets/dashboard.txt` contains the hexadecimal bytes of the `.text` section
-assembled from `assets/dashboard.s`. The light build appends a 512-byte
+assembled from `assets/dashboard.s`. The light build appends a 1,024-byte
 read-only executable section named `.paint` from `assets/gazette.txt`,
 assembled from `assets/gazette.s`. It extends the dashboard color handler
-for the stock price, balance sheet and native Go button. The button keeps
+for the stock price, balance sheet, status fields, news list and native Go
+button. The light theme uses 13px bold PT Serif for section captions.
+News separators appear only at the tested 15px row height to avoid clipping
+other fonts. The button keeps
 its default action and reports its focus and pressed states to the painter.
 Most text
 patches list hexadecimal file offsets and replacement bytes. Skin offsets use

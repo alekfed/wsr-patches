@@ -143,13 +143,31 @@ def dashboard_accents(data):
     require(data[0x86:0x88] == b'\x05\0' and data[0x240:0x268] == bytes(40)
             and read32(data, 0xd0) == 0x3eb000 and len(data) % 512 == 0
             and read32(data, 0x22c) + read32(data, 0x228) == len(data)
-            and 0 < len(code) <= 512, 'Unexpected paint section layout')
+            and len(code) == 1012, 'Unexpected paint section layout')
     data[0x86] = 6
-    write32(data, 0x9c, read32(data, 0x9c) + 512)
+    write32(data, 0x9c, read32(data, 0x9c) + 1024)
     write32(data, 0xd0, 0x3ec000)
     struct.pack_into('<8s8I', data, 0x240, b'.paint', len(code), 0x3eb000,
-                     512, len(data), 0, 0, 0, 0x60000020)
-    data.extend(code.ljust(512, b'\0'))
+                     1024, len(data), 0, 0, 0, 0x60000020)
+    data.extend(code.ljust(1024, b'\0'))
+
+    # Extend only our GDI descriptor. Preserve the viewport IAT slot and
+    # use the next one for ExcludeClipRect. Names live at .paint + 960.
+    link = read32(data, 0x1dc)
+    descriptor = link + read32(data, 0x104) - 40
+    require(read32(data, descriptor) == 0x3613d0 and
+            read32(data, descriptor+16) == 0x3613d8 and
+            read32(data, link+0x1398) == 0, 'Unexpected GDI import layout')
+    write32(data, descriptor, 0x3eb3c0)
+    data[link+0x13d8:link+0x13e4] = code[960:972]
+
+    # Reuse the initial label setup call and skip the decorative news
+    # frame. Restore the original push of list ID 205 in its place.
+    require(data[0x2c1e26:0x2c1e2b] == bytes.fromhex('e885ffffff') and
+            data[0x4cdc:0x4ce1] == bytes.fromhex('e91fd42b00'),
+            'Unexpected dashboard display setup')
+    write32(data, 0x2c1e27, 0x7eb300 - 0x6c2a2b)
+    struct.pack_into('<BI', data, 0x4cdc, 104, 205)
 
     # Only the dashboard WM_CTLCOLOR return path. The default Go button
     # keeps its original class, style, ID and input handlers.
@@ -161,7 +179,7 @@ def dashboard_accents(data):
         style = 0x50400281 if site == 0x2c4b else 0x50400201
         require(data[site] == 104 and read32(data, site+1) == style,
                 'Unexpected status field')
-        data[site+3] = 0x80  # WS_BORDER replaces WS_DLGFRAME
+        data[site+3] = 0 if site in (0x2b80, 0x2d14) else 0x80  # shared divider
 
 
 def theme_fonts(data, theme):

@@ -14,18 +14,27 @@ import palette
 
 def check_light_changes(dark, light):
     """Allow only presentation differences between otherwise identical builds."""
-    assert len(light) == len(dark) + 512
+    assert len(light) == len(dark) + 1024
     assert light[0x240:0x248] == b'.paint\0\0'
     assert engine.read32(light, 0x254) == len(dark)
     assert engine.read32(light, 0x264) == 0x60000020
-    assert light[-512:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(512, b'\0')
-    normalized = bytearray(light[:-512])
+    assert light[-1024:] == bytes.fromhex((engine.ASSETS/'gazette.txt').read_text()).ljust(1024, b'\0')
+    normalized = bytearray(light[:-1024])
 
     def ignore(pos, length):
         normalized[pos:pos+length] = dark[pos:pos+length]
 
     for pos, length in ((0x86, 1), (0x9c, 4), (0xd0, 4), (0x240, 40), (0x83f1, 4), (0x2c2180, 1)):
         ignore(pos, length)
+    link = engine.read32(light, 0x1dc)
+    desc = link + engine.read32(light, 0x104) - 40
+    assert engine.read32(light, desc) == 0x3eb3c0
+    assert light[link+0x13d8:link+0x13e4] == light[-64:-52]
+    ignore(desc, 4)
+    ignore(link+0x13d8, 12)
+    ignore(0x2c1e27, 4)
+    assert light[0x4cdc:0x4ce1] == bytes.fromhex('68cd000000')
+    ignore(0x4cdc, 5)
     # COLORREF operands, dashboard heading colors and LOGFONTA face names.
     for pos in (0x945f, 0x9485, 0x950f, 0x956c, 0x959c, 0x9602, 0x962f,
                 0x965c, 0x968c, 0x96e9, 0x97e5, 0x9a68):
@@ -48,7 +57,7 @@ def check_light_changes(dark, light):
         assert engine.read32(light,site+1) == engine.read32(dark,site+1) | 0x8000
         ignore(site+2, 1)
     for site in engine.STATIC_BUTTONS + engine.STATUS_FIELDS:
-        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ 0xc00000
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ (0x400000 if site in (0x2b80,0x2d14) else 0xc00000)
         ignore(site+3, 1)
     assert light[0x2c21b5] == 4
     ignore(0x2c21b5, 1)
