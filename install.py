@@ -563,6 +563,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
             '18851a00ba830ca58eaa8b21c5ad5b211074b31da908285c8246f729bb1e3e03': ['skin', 'hotkeys'],
             'bfd0f57eb451aaa5bff3e44b8786baf4e335b7aafb0e5edf3d9113dd9e5be98a': ['skin', 'icon'],
             '786fc1d6b7000424d8cf359fb1ed2bdb0fd42fb03ada72f19e992a13a8264e7d': ['hotkeys', 'skin', 'icon'],
+            # Evening Edition 02 before the moonlit engraving.
+            '8cf6834ffdeabe9e8627cb05e0f6e0bc40ecfe408af66d22fc3f24411cb81a28': ['skin'],
+            'd8f77f782e6155108debb5732dab8d426808d1a416ae4a9424d25e18432a7552': ['skin', 'hotkeys'],
+            '177e01babf3746e210a0b6a5cb46ff83bfe9d3bf6a0919938859644432338c52': ['skin', 'icon'],
+            'ffeb55e74a62ed5733161d43e4f620e2612aa8aedaeea2985da2bf0d788a7ac4': ['hotkeys', 'skin', 'icon'],
         }
         options = legacy.get(digest(before)) or next((opts for opts in (['skin'], ['skin','hotkeys'], ['skin','icon'], list(OPTIONS))
                         for mode in ('dark','light') if engine.render(base, opts, mode) == before), None)
