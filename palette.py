@@ -6,9 +6,9 @@ MOON = dict(base='232136', surface='2a273f', face='393552', text='e0def4',
             action='c4a7e7', gain='9ccfd8', loss='eb6f92', rose='ea9a97',
             subtle='908caa', edge='56526e', shadow='403d56', light='605c78',
             heading='e3b4cf', headline='ea9a97', selection='9ccfd8', grid='393552')
-PRESS = dict(base='fff1e5', surface='fff1e5', face='fbe3d1', text='1e1713',
+PRESS = dict(base='fff1e5', surface='fff1e5', face='f5d6c0', text='1e1713',
              action='211813', gain='006760', loss='a21c30', rose='993c32',
-             subtle='756153', edge='604c40', shadow='b8a08d', outline='b49b87',
+             subtle='756153', edge='aa8b75', shadow='b8a08d', outline='aa8b75',
              heading='100b08', headline='1e1713', selection='005d60', grid='dfc5b2')
 
 
@@ -16,14 +16,14 @@ def controls(c):
     # Wine paints raised and inset edges with the same four system colors.
     # Blend one line into the face so only one border line stands out.
     if 'outline' in c:
-        # Etched frames pair shadow with highlight. Make the highlight
-        # disappear on paper and keep an outline on raised button edges.
-        shadow = light = c['outline']
-        highlight = dark = c['base']
+        # Match both halves of an etched group frame to the salmon strip.
+        # The button face is paper, with WindowFrame supplying the outline.
+        shadow = highlight = c['face']
+        dark = light = c['outline']
     else:
         shadow, dark, highlight, light = c['shadow'], c['edge'], c['light'], c['surface']
     return {
-        'ButtonFace':c['face'], 'ButtonText':c['action'], 'ButtonAlternateFace':c['grid'],
+        'ButtonFace':c['base'] if 'outline' in c else c['face'], 'ButtonText':c['action'], 'ButtonAlternateFace':c['grid'],
         'ButtonShadow':shadow, 'ButtonDkShadow':dark, 'ButtonHilight':highlight,
         'ButtonLight':light, 'GrayText':c['subtle'], 'Window':c['surface'],
         'WindowText':c['text'], 'WindowFrame':c['edge'], 'Hilight':c['selection'],

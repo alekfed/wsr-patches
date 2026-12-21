@@ -12,8 +12,12 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 Light mode uses salmon paper, warm outlines, black serif lettering and teal
 and red prices. The masthead and news title use the supplied design at the
 original bitmap dimensions. The news list, ticker and quote controls keep
-their existing behavior. Salmon strips mark sections and the teal button
-starts or stops the ticker. Headings, buttons, news, the active company
+their existing behavior. The dashboard uses flat push buttons and single
+outlines for clickable text controls. A one-pixel rule sits above each
+salmon group caption.
+The quote panel draws fixed row separators at its tested CrossOver height
+(418–420 pixels) and skips them at other sizes. The teal button starts or
+stops the ticker. Headings, buttons, news, the active company
 and financial amounts use bold PT Serif. Labels, streaming company names
 and the startup quote use regular weight. The ticker stays monospaced.
 The light skin requests grayscale antialiasing for these serif fonts without changing
@@ -65,7 +69,10 @@ These scripts target the macOS CrossOver bottle named `WSR 9.85` and affect
 every app in it. They run separately from the skin installer and its undo command.
 
 - `python3 wsr-fonts.py check` reads menu and message fonts through CrossOver.
-  Use `apply` for Arial Bold or `restore` for the original Tahoma settings.
+  Run `python3 wsr-fonts.py newspaper` for 9 pt PT Serif menus (bold) and
+  message boxes (regular). Use `apply` for Arial Bold or `restore` for the
+  original Tahoma settings. Add `--bottle "Name"` to target another bottle.
+  Restart the bottle to pick up the fonts. They persist across theme switches.
 - After shutting down the bottle, run `python3 wsr-secondary-fonts.py` to
   preview caption, icon and status fonts. Add `apply` to use Arial Bold at
   the existing sizes. Registry backups go in the bottle's `.wsr-font-backups`.

@@ -152,6 +152,15 @@ def theme_fonts(data, theme):
         data[0x2c1dc4] = 0
 
 
+# PUSH style operands for the six Research buttons and Go.
+NATIVE_BUTTONS = (0x3364, 0x33d3, 0x343f, 0x34ab, 0x3574, 0x35e3, 0x4c8e)
+# Other, Transactions, Quick Search, quote actions and the ticker switch.
+STATIC_BUTTONS = (0x2e5d, 0x2eca, 0x2f37, 0x2fa4, 0x3077, 0x30e1, 0x314b, 0x31b5,
+                  0x321f, 0x3289, 0x45be, 0x462b, 0x4698, 0x4708, 0x4778, 0x47e8,
+                  0x4858, 0x48c8, 0x4938, 0x4a1a, 0x4a8a, 0x4afa, 0x4d72)
+FIELD_EDGES = (0x37e2, 0x3820, 0x385e, 0x389c, 0x38da, 0x3ae0, 0x3b1b, 0x3b8f,
+               0x3c15, 0x3d31, 0x3e0d, 0x3ee3, 0x3fb9, 0x4092, 0x4171, 0x4250,
+               0x432f, 0x4408, 0x44e7)
 GROUP_HEADINGS = (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6d0e, 0x721d)
 QUOTE_NAMES = (0x1dc4c6, 0x1dca17, 0x1dd7a5)
 QUOTE_PRICES = (0x1dc0ee, 0x1dcac1, 0x1dd84f)
@@ -162,20 +171,48 @@ def newspaper_dashboard(data, shortcuts):
     # No new sections, imports or controls.
     target = 0x2c2358 if shortcuts else 0x2c1600
     code = bytearray.fromhex((ASSETS / 'newspaper.txt').read_text())
-    require(len(code) == 157 and data[target:target+len(code)] == bytes(len(code))
-            and read32(code, 9) == 0x11223344,
+    require(len(code) == 223 and read32(code, 9) == 0x11223344,
             'Unexpected newspaper paint helper')
     write32(code, 9, 0x760000 - (target + 0x400c00 + 6))
-    data[target:target+len(code)] = code
+    # Keep the label code after the chart painter and its ID list directly
+    # before the existing font loop. Do not extend the PE sections.
+    for dest, block in ((target, code[:168]), (0x2c20da, code[168:206]),
+                        (0x2c1d9e, code[206:])):
+        require(data[dest:dest+len(block)] == bytes(len(block)), 'Occupied display padding')
+        data[dest:dest+len(block)] = block
 
-    def call(site, dest, expected):
-        require(data[site:site+len(expected)] == expected, 'Unexpected dashboard display site')
-        data[site:site+len(expected)] = struct.pack('<Bi', 0xe8, dest-site-5).ljust(len(expected), b'\x90')
-
-    # The existing heading COLORREF replacement leaves 14 spare bytes.
-    # Paint the top strip before the native group box draws its caption.
+    # Standard push buttons and clickable static controls both use the
+    # WindowFrame color. Preserve tab stops, default button and SS_NOTIFY.
+    for site in NATIVE_BUTTONS:
+        style = 0x58010001 if site == 0x4c8e else 0x58010000
+        require(data[site] == 104 and read32(data, site+1) == style,
+                'Unexpected native button')
+        data[site+2] |= 0x80  # BS_FLAT
+    for site in STATIC_BUTTONS:
+        style = read32(data, site+1)
+        require(data[site] == 104 and style in (0x58400101, 0x58400301, 0x50400101),
+                'Unexpected static button')
+        data[site+3] = 0x80  # WS_BORDER replaces WS_DLGFRAME
+    # A one-pixel frame gives the two-line captions an extra pixel per side.
+    require(data[0x2c21b4:0x2c21b8] == bytes.fromhex('6a036a00'), 'Unexpected caption inset')
+    data[0x2c21b5] = 4
+    # Native group boxes keep their etched style. Their frame matches the
+    # strip, so only the top rule contrasts with the caption background.
     for pos in GROUP_HEADINGS:
-        call(pos+4, target, b'\x90'*5)
+        site = pos+4
+        require(data[site:site+7] == bytes([0x90])*7, 'Unexpected heading paint site')
+        struct.pack_into('<BBBi', data, site, 106, int(pos == 0x721d), 0xe8, target-site-7)
+    # A single static edge replaces the sunken client edge on display-only
+    # values. Leave the stock edit, ticker, and combo box alone.
+    for site in FIELD_EDGES:
+        require(data[site:site+5] == bytes.fromhex('6800020000'), 'Unexpected field edge')
+        write32(data, site+1, 0x20000)
+    # The shared face still supplies section strips. Paper is slot 0.
+    require(data[0x4e9f:0x4ea9] == bytes.fromhex('c78568ffffff20000000'),
+            'Unexpected dashboard button background')
+    data[0x4ea5] = 0
+    for pos in (0x569e, 0x5712, 0x7291, 0x7305, 0x7379):
+        control_colors(data, pos, 14, 32, 14, 0)
     # Match the native caption fill to the strip. Industry (121) is a
     # standalone static, so its caption brush alone covers its full width.
     for pos in (*GROUP_HEADINGS, 0x6c9a):
@@ -187,7 +224,9 @@ def newspaper_dashboard(data, shortcuts):
     # Button 249 has a dedicated color block. Use white on selection teal
     # for both captions. Leave the scrolling text (123) in Menlo.
     control_colors(data, 0x5336, 14, 32, 15, 9)
-    call(0x2c1de8, target+80, bytes.fromhex('6a00536a3050ff95a9dc0900'))
+    require(data[0x2c1de8:0x2c1df4] == bytes.fromhex('6a00536a3050ff95a9dc0900'),
+            'Unexpected label font loop')
+    struct.pack_into('<Bi', data, 0x2c1de8, 0xe9, 0x2c20da-0x2c1ded)
     # Only the WM_SETFONT operands. Preserve the quote controls' original
     # styles, price alignment, click targets and update routines.
     for site, old, new in [(0x4d2d, 8, 0),

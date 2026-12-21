@@ -6,12 +6,12 @@ import sys
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_ESP, UC_X86_REG_EAX
 
-from unicorn.x86_const import UC_X86_REG_ESI, UC_X86_REG_EBX
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_EBX
 
 import engine
 
 
-def check_dashboard(game):
+def check_dashboard(game, theme):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(0x400000, 0x500000)
     cpu.mem_write(0x401000, game[0x400:engine.read32(game, 0x1b4)])
@@ -90,7 +90,7 @@ def check_dashboard(game):
                 assert fills == [123]
             else:
                 assert fills == ([brush] if brush and cid in buttons | amounts else [])
-            expected = (0, 3) if cid in buttons else (-3, 0)
+            expected = (0, 4 if theme == 'light' else 3) if cid in buttons else (-3, 0)
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
 
 
@@ -106,7 +106,7 @@ def check_newspaper(game):
     cpu.mem_write(0x780000, struct.pack('<7I', 700, 0, 0, 0, 0, 0, 400))
     cpu.mem_write(0x6c3530, struct.pack('<I', 12345))
     fonts, fills = {}, []
-    calls = {0x600: 2, 0x660: 4, 0x5f0: 2, 0x614: 1, 0x5ec: 3}
+    calls = {0x600: 2, 0x660: 4, 0x5f0: 2, 0x614: 1, 0x5ec: 3, 0x13d8: 4}
 
     def api(machine, address, size, context):
         slot = address - 0x770000
@@ -124,17 +124,20 @@ def check_newspaper(game):
             assert args[0] == 999
             machine.mem_write(args[1], struct.pack('<4I', 0, 0, 207, height))
         elif slot == 0x614:
-            assert args == (15,)
-            result = 789
+            assert args in ((16,), (21,))
+            result = 789 + args[0]
+        elif slot == 0x13d8:
+            assert args == (42, 0, 1, 0)
+            shifts.append(args)
         elif slot == 0x5ec:
-            assert args[0] == 42 and args[2] == 789
-            fills.append(struct.unpack('<4I', machine.mem_read(args[1], 16)))
+            assert args[0] == 42 and args[2] in (805,810)
+            fills.append((*struct.unpack('<4I', machine.mem_read(args[1], 16)), args[2]))
         machine.reg_write(UC_X86_REG_EAX, result)
 
     for slot, argc in calls.items():
         cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
         cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
-    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x771000)
+    cpu.hook_add(UC_HOOK_CODE, api, begin=0x770000, end=0x772000)
     cpu.emu_start(0x6c29b0, 0x6c29f8, count=3000)
     assert cpu.reg_read(UC_X86_REG_ESP) == stack
     bold = {169,176,208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
@@ -142,12 +145,20 @@ def check_newspaper(game):
     assert fonts == {cid: 700 if cid in bold else 400 for cid in fonts}
     cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 999))
     for pos in engine.GROUP_HEADINGS:
-        for height in (12, 80):
+        for height in (12, 80, 419, 500):
             fills.clear()
+            shifts = []
             pc = pos + 0x400c00 + 4
-            cpu.emu_start(pc, pc+5, count=100)
+            cpu.emu_start(pc, pc+7, count=600)
+            assert cpu.reg_read(UC_X86_REG_EIP) == pc+7
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
-            assert fills == [(0, 0, 207, min(height, 17))]
+            assert len(shifts) == 1
+            expected = [(0, 0, 207, 17, 805), (0, 0, 207, 1, 810)]
+            if pos == 0x721d and height == 419:
+                for i in range(13):
+                    y = 75 + i*195//8
+                    expected.append((8, y, 199, y+1, 805))
+            assert fills == expected
 
 
 def check_quick_search(game):
@@ -195,7 +206,7 @@ if __name__ == '__main__':
         check_quick_search(engine.render(base, ['hotkeys','skin','icon'], theme))
         for options in (['skin'], ['skin', 'hotkeys', 'icon']):
             game = engine.render(base, options, theme)
-            check_dashboard(game)
+            check_dashboard(game, theme)
             if theme == 'light':
                 check_newspaper(game)
     print('Passed dashboard news, commodity layout and text offset checks.')

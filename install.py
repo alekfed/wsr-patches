@@ -260,6 +260,16 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Ledger preview, before unified dashboard borders.
+            '7c6cafc66d132f8c5984ada2b7710d9009e12bc821ee10f6fdf304b935e67717': ['skin'],
+            'db9c380198317e4e4eeb2c2a466f634c7b14e6e1dfd6e0ce8fa89f0693c7071e': ['skin', 'hotkeys'],
+            'e00c0e3e40bafbe934ae50b7a2ce6e2d8f9c99e25449f73003dfdfcf0d08f828': ['skin', 'icon'],
+            'c4e20093df74ba2ce3d6eb5733b8b2855dcbad47712c66bad65e19ee6ef838b3': ['skin', 'hotkeys', 'icon'],
+            # Journal checkpoint, before flat group frames and quote rules.
+            'e97542990cb62d322c7faf11d6fc4de752fb6b6b6fc554687b486f1b4d4df6ff': ['skin'],
+            '9f1aeb9f9a762060db7b39a111a87fbcce6a30e813a44d21bb8f181c619baa88': ['skin', 'hotkeys'],
+            'e00b13d0d2c9bff54f2d444b43b8c961816147b391411327bc11b8e292c3907b': ['skin', 'icon'],
+            '50cfec980d70b2b9d28523df4eb22c0a44495c2c5d416a5b924250fa482e490b': ['skin', 'hotkeys', 'icon'],
             # Last Rosé Pine Dawn builds.
             '5b0262aa426ec98b7075fcea31c8843078d0475e253eda699bf35ec253c67af3': ['skin'],
             '22f26aa7098045f495ed6fd7924df2a2baf58cae0bb79e39a45a9014a8540dfc': ['skin', 'hotkeys'],

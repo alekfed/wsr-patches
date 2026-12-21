@@ -27,7 +27,7 @@ def check_light_changes(dark, light):
     for pos in (0x53aa, 0x562a, 0x5992, 0x5a06, 0x5a7a, 0x61ba, 0x6c9a, 0x6d0e, 0x721d):
         ignore(pos, 3)
         if pos != 0x6c9a:
-            ignore(pos+4, 5)  # heading paint call
+            ignore(pos+4, 7)  # heading paint call
         for offset in (33, 66):
             assert light[pos+offset] == 32
             ignore(pos+offset, 1)
@@ -38,10 +38,27 @@ def check_light_changes(dark, light):
     for pos in (0x4d2d, 0x1dc4c6, 0x1dca17, 0x1dd7a5, 0x1dc0ee, 0x1dcac1, 0x1dd84f):
         assert light[pos] == (6 if pos in (0x1dc4c6, 0x1dca17, 0x1dd7a5) else 0)
         ignore(pos, 1)
-    ignore(0x2c1de8, 12)  # WM_SETFONT
+    for site in engine.NATIVE_BUTTONS:
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) | 0x8000
+        ignore(site+2, 1)
+    for site in engine.STATIC_BUTTONS:
+        assert engine.read32(light,site+1) == engine.read32(dark,site+1) ^ 0xc00000
+        ignore(site+3, 1)
+    assert light[0x2c21b5] == 4
+    ignore(0x2c21b5, 1)
+    for site in engine.FIELD_EDGES:
+        assert engine.read32(light,site+1) == 0x20000
+        ignore(site+2, 2)
+    ignore(0x4ea5, 1)
+    for pos in (0x569e, 0x5712, 0x7291, 0x7305, 0x7379):
+        ignore(pos+33, 1)
+        ignore(pos+66, 1)
+    ignore(0x2c20da, 38)
+    ignore(0x2c1d9e, 17)
+    ignore(0x2c1de8, 5)  # WM_SETFONT
     target = 0x2c2358 if engine.read32(light, 0x1b4) == 0x2c2400 else 0x2c1600
-    assert dark[target:target+157] == bytes(157)
-    ignore(target, 157)
+    assert dark[target:target+168] == bytes(168)
+    ignore(target, 168)
     for slot in (0x2c1d06, 0x2c1e40, 0x2c1ec0):
         ignore(slot+28, 32)
     ignore(0x2c1dc4, 1)  # label font lookup
@@ -58,9 +75,10 @@ def check_light_changes(dark, light):
 
 def test(source):
     press = palette.REGISTRY['light']
-    assert press['ButtonHilight'] == press['ButtonDkShadow'] == press['Window']
-    assert press['ButtonShadow'] == press['ButtonLight']
-    assert press['ButtonShadow'] != press['ButtonHilight']
+    assert press['ButtonFace'] == press['Window']
+    assert press['ButtonDkShadow'] == press['ButtonLight'] != press['ButtonFace']
+    assert press['ButtonShadow'] == press['ButtonHilight'] != press['ButtonFace']
+    assert press['WindowFrame'] == press['ButtonDkShadow']
     base = (source / 'WSR.EXE').read_bytes()
     qm = (source / 'QM.EXE').read_bytes()
     assert engine.digest(base) == engine.ORIGINAL and engine.digest(qm) == engine.QM
@@ -156,7 +174,8 @@ def test(source):
                             assert engine.read32(game, font+16) == (700 if bold else 400)
                             assert game[font+26] == 4
                         for pos in (0x569e, 0x5712):
-                            assert game[pos:pos+67:33] == bytes([14, 32, 32])
+                            bg = 0 if mode == 'light' else 32
+                            assert game[pos:pos+67:33] == bytes([14, bg, bg])
                         for state in range(6):
                             pos = 0x17679 + state*29
                             assert game[pos:pos+11:10] == bytes([14, 32])
