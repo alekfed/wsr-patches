@@ -260,6 +260,11 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Folio checkpoint, before the teal Go button.
+            '200b15743bda46960e63989e1d06f073e66751168941d6648ff93d53674f42cf': ['skin'],
+            'c38c342b375637c38bc2d148060f941eb897a297a88c33bfbb70df934b6e7d18': ['skin', 'hotkeys'],
+            'e07ab12be83de480073f55e5bf756adc00e056429ebb15095e691192f24a8033': ['skin', 'icon'],
+            '62837cce59247163e11bd5792cacabed0f031893e615288075f136b97ee83c5a': ['skin', 'hotkeys', 'icon'],
             # Ledger preview, before unified dashboard borders.
             '7c6cafc66d132f8c5984ada2b7710d9009e12bc821ee10f6fdf304b935e67717': ['skin'],
             'db9c380198317e4e4eeb2c2a466f634c7b14e6e1dfd6e0ce8fa89f0693c7071e': ['skin', 'hotkeys'],

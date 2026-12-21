@@ -194,7 +194,12 @@ and themes. The installer itself needs no extra packages.
 The engine builds from verified local bytes. The `assets/` directory includes
 assembly for hotkeys, font initialization, dashboard text and monthly charts.
 `assets/dashboard.txt` contains the hexadecimal bytes of the `.text` section
-assembled from `assets/dashboard.s`. Most text
+assembled from `assets/dashboard.s`. The light build appends a 512-byte
+read-only executable section named `.paint` from `assets/gazette.txt`,
+assembled from `assets/gazette.s`. It extends the dashboard color handler
+for the stock price, balance sheet and native Go button. The button keeps
+its default action and reports its focus and pressed states to the painter.
+Most text
 patches list hexadecimal file offsets and replacement bytes. Skin offsets use
 the expanded layout from `engine.skin`. The chart file `assets/charts.txt`
 uses virtual addresses from the section names in `assets/charts.s`. The BGR

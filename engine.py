@@ -128,7 +128,40 @@ def render(base, options, theme='dark'):
             newspaper_dashboard(data, 'hotkeys' in options)
     if 'icon' in options:
         icon(data)
+    if 'skin' in options and theme == 'light':
+        dashboard_accents(data)
     return bytes(data)
+
+
+STATUS_FIELDS = (0x2b80, 0x2c4b, 0x2d14, 0x2d8e)
+
+
+def dashboard_accents(data):
+    # The hotkey build fills .text up to .data. Append a read/execute-only
+    # paint section after icon installation, leaving every original RVA intact.
+    code = bytes.fromhex((ASSETS / 'gazette.txt').read_text())
+    require(data[0x86:0x88] == b'\x05\0' and data[0x240:0x268] == bytes(40)
+            and read32(data, 0xd0) == 0x3eb000 and len(data) % 512 == 0
+            and read32(data, 0x22c) + read32(data, 0x228) == len(data)
+            and 0 < len(code) <= 512, 'Unexpected paint section layout')
+    data[0x86] = 6
+    write32(data, 0x9c, read32(data, 0x9c) + 512)
+    write32(data, 0xd0, 0x3ec000)
+    struct.pack_into('<8s8I', data, 0x240, b'.paint', len(code), 0x3eb000,
+                     512, len(data), 0, 0, 0, 0x60000020)
+    data.extend(code.ljust(512, b'\0'))
+
+    # Only the dashboard WM_CTLCOLOR return path. The default Go button
+    # keeps its original class, style, ID and input handlers.
+    require(data[0x83f0:0x83f5] == bytes.fromhex('e94b9d2b00')
+            and data[0x2c217f:0x2c2181] == b'\x6a\x0f', 'Unexpected color handler')
+    write32(data, 0x83f1, 0x7eb000 - 0x408ff5)
+    data[0x2c2180] = 16  # balance sheet inset fill matches the returned brush
+    for site in STATUS_FIELDS:
+        style = 0x50400281 if site == 0x2c4b else 0x50400201
+        require(data[site] == 104 and read32(data, site+1) == style,
+                'Unexpected status field')
+        data[site+3] = 0x80  # WS_BORDER replaces WS_DLGFRAME
 
 
 def theme_fonts(data, theme):

@@ -42,7 +42,8 @@ def check_dashboard(game, theme):
 
     assert engine.read32(game, 0x478b-0xc00) == 0x50000381
     for pos in (0x2b6f, 0x2c3a, 0x2d03, 0x2d7d):
-        assert engine.read32(game, pos+18) == (0x50400281 if pos == 0x2c3a else 0x50400201)
+        style = 0x50400281 if pos == 0x2c3a else 0x50400201
+        assert engine.read32(game, pos+18) == (style ^ 0xc00000 if theme == 'light' else style)
 
     def caption(pos):
         pos += engine.read32(game, 0x1b4) - 0x2c2200
@@ -75,16 +76,79 @@ def check_dashboard(game, theme):
     cpu.hook_add(UC_HOOK_CODE, fill, begin=0x820020, end=0x820020)
     cpu.mem_write(0x760614, struct.pack('<I', 0x820040))
     cpu.mem_write(0x820040, bytes.fromhex('b8 7b000000 c20400'))  # face brush 123
+    def get_id(machine, address, size, context):
+        machine.reg_write(UC_X86_REG_EAX, cid)
+    cpu.hook_add(UC_HOOK_CODE, get_id, begin=0x820000, end=0x820000)
     buttons = {125,126,127,128,129,130,131,132,134}
     amounts = {208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
-    for cid in buttons | amounts | {1, 133, 205, 951}:
+    if theme == 'light':
+        cpu.mem_write(0x7eb000, game[-512:])
+        calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5}
+        def paint(machine, address, size, context):
+            slot = address - 0x770000
+            sp = machine.reg_read(UC_X86_REG_ESP)
+            args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
+            result = 1
+            if slot == 0x610:
+                result = {13: 0x605d00, 16: 0xc0d6f5}[args[0]]
+            elif slot == 0x47c:
+                backgrounds.append(args)
+            elif slot == 0x620:
+                machine.mem_write(args[1], b'Go\0')
+                result = 2
+            elif slot == 0x454:
+                machine.mem_write(args[3], struct.pack('<2I', 15, 14))
+            elif slot == 0x660:
+                assert args == (123, 0xf2, 0, 0)
+                result = state
+            elif slot == 0x4a0:
+                assert args == (42, 0xffffff)
+            elif slot == 0x4b0:
+                assert machine.mem_read(args[3], args[4]) == b'Go'
+                captions.append(args[:3])
+            machine.reg_write(UC_X86_REG_EAX, result)
+
+        for slot, argc in calls.items():
+            cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
+            cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
+        cpu.hook_add(UC_HOOK_CODE, paint, begin=0x770000, end=0x771000)
+        def rect(machine, address, size, context):
+            sp = machine.reg_read(UC_X86_REG_ESP)
+            dest, = struct.unpack('<I', machine.mem_read(sp+8, 4))
+            machine.mem_write(dest, struct.pack('<4I', 0, 0, 33, 20))
+        cpu.hook_add(UC_HOOK_CODE, rect, begin=0x820010, end=0x820010)
+        for cid in (1, 101, 257):
+            for state in (0, 4, 8, 12):
+                captions, backgrounds = [], []
+                offsets.clear()
+                fills.clear()
+                cpu.mem_write(0x81000c, struct.pack('<3I', 0x135, 42, 123))
+                cpu.reg_write(UC_X86_REG_EAX, cid)
+                cpu.emu_start(0x408ff0, 0x40969d, count=200)
+                assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
+                assert cpu.reg_read(UC_X86_REG_ESP) == stack
+                if cid == 1:
+                    delta = int(bool(state & 4))
+                    assert captions == [(42, 9+delta, 3+delta)], (captions, offsets, backgrounds, fills, state)
+                    assert backgrounds == [(42, 0x605d00)]
+                    assert fills == [123]*(2 if state & 8 else 1)
+                    assert offsets == [(42, 33 if state & 8 else 34, 0, 0)]
+                else:
+                    assert not (captions or backgrounds or fills or offsets)
+
+    for cid in buttons | amounts | {1, 133, 176, 205, 951}:
         for brush in (0, 321):
             cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
             cpu.mem_write(0x810000-0x88, struct.pack('<I', brush))
             cpu.reg_write(UC_X86_REG_EAX, cid)
             offsets.clear()
             fills.clear()
-            cpu.emu_start(0x408ff0, 0x40969d, count=120)
+            backgrounds = []
+            cpu.emu_start(0x408ff0, 0x40969d, count=180)
+            assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
+            tinted = theme == 'light' and cid in {176,208,211,214,217,218}
+            assert backgrounds == ([(42, 0xc0d6f5)] if tinted else [])
+            assert cpu.mem_read(0x810000-0x88, 4) == struct.pack('<I', 123 if tinted else brush)
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
             if cid in {208,211,214,217,218}:
                 assert fills == [123]
