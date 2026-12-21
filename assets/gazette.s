@@ -1,5 +1,6 @@
 # clang -target i686-windows-gnu -c assets/gazette.s -o gazette.obj
-# Light-only extension of the dashboard color handler at VA 0x7eb000.
+# Prepend ".set EVENING,1" for evening.txt. The engine sets its color operands.
+# Newspaper extension of the dashboard color handler at VA 0x7eb000.
 .intel_syntax noprefix
 .text
 start:
@@ -31,6 +32,26 @@ other_static:
     je status
     cmp eax,141                   # date
     je status
+.ifdef EVENING
+    cmp eax,176                   # Stock price
+    je ivory
+    cmp eax,208                   # Cash
+    je ivory
+    cmp eax,211                   # Other Assets
+    je ivory
+    cmp eax,214                   # Total Assets
+    je ivory
+    cmp eax,217                   # Less Debt
+    je debt
+    cmp eax,218                   # Net Worth
+    jne resume
+ivory:
+    call text_ink
+    jmp field
+debt:
+    call loss_ink
+    .org 168,0x90
+.else
     cmp eax,176                   # stock price
     je field
     cmp eax,208
@@ -48,6 +69,7 @@ other_static:
 net:
     cmp eax,218
     jne resume
+.endif
 field:
     push 16                       # COLOR_BTNSHADOW, salmon
     call [edi+0x614]
@@ -167,9 +189,14 @@ finish:
 news:
     cmp eax,205
     jne resume
+.ifdef EVENING
+    call text_ink
+    .org 491,0x90
+.else
     push 0                        # black ink on paper
     push esi
     call [edi+0x4a0]
+.endif
     push 0
     push 0
     push 0x1a1                    # LB_GETITEMHEIGHT
@@ -654,3 +681,16 @@ list_msg:
     push dword ptr [ebp+20]
     push edx
     jmp [edi+0x660]                # SendMessageA
+
+.ifdef EVENING
+.org 2006
+text_ink:
+    push 0x112233
+    jmp set_ink
+loss_ink:
+    push 0x301ca2
+set_ink:
+    push esi
+    call [edi+0x4a0]
+    ret
+.endif

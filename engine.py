@@ -46,10 +46,9 @@ def alerts(original, theme='dark'):
     delta(data, 'alerts')
     require(digest(data) == DARK_QM, 'Alert patch failed verification')
     helper_font(data, 0x119e, 0x7340, 0x7380, 0x409248, 0x6cd1)
-    if theme == 'light':
-        # The alert helper shares one font between its message and OK button.
-        write32(data, 0x7390, 400)
-        data[0x739c:0x73bc] = PRESS_FACE.ljust(32, b'\0')
+    # The alert helper shares one font between its message and OK button.
+    write32(data, 0x7390, 400)
+    data[0x739c:0x73bc] = PRESS_FACE.ljust(32, b'\0')
     c = THEMES[theme]
     recolor(data, [(0x1aac,'eef4fa',c['text']), (0x1d66,'20303d',c['face']),
                    (0x2096,'141d26',c['base'])])
@@ -109,7 +108,7 @@ def render(base, options, theme='dark'):
         skin(data)
         if 'hotkeys' in options:
             require(digest(data) == ATLAS, 'Skin differs from Atlas')
-        theme_fonts(data, theme)
+        theme_fonts(data)
         dashboard_inputs(data)
         themed_text(data)
         apply_palette(data, theme)
@@ -124,20 +123,32 @@ def render(base, options, theme='dark'):
     if 'skin' in options:
         input_font(data)
         secondary_fonts(data)
-        if theme == 'light':
-            newspaper_dashboard(data, 'hotkeys' in options)
-            secondary_windows(data)
+        newspaper_dashboard(data, theme, 'hotkeys' in options)
+        secondary_windows(data)
     if 'icon' in options:
         icon(data)
-    if 'skin' in options and theme == 'light':
-        dashboard_accents(data)
+    if 'skin' in options:
+        dashboard_accents(data, theme)
     return bytes(data)
 
 
 STATUS_FIELDS = (0x2b80, 0x2c4b, 0x2d14, 0x2d8e)
 
 
-def dashboard_accents(data):
+def evening_accents(proof):
+    code = bytearray.fromhex((ASSETS / 'evening.txt').read_text())
+    require(len(code) == 2026 and code[:112] == proof[:112]
+            and code[168:482] == proof[168:482] and code[491:2006] == proof[491:],
+            'Unexpected evening paint layout')
+    c = THEMES['dark']
+    for pos, old, role in ((379, 'ffffff', 'selected'), (523, 'fae2d1', 'rule'),
+                           (2006, '332211', 'text'), (2013, 'a21c30', 'loss')):
+        require(code[pos:pos+5] == bytes.fromhex('68'+old+'00'), 'Unexpected paint color')
+        code[pos+1:pos+4] = bytes.fromhex(c[role])
+    return bytes(code)
+
+
+def dashboard_accents(data, theme):
     # The hotkey build fills .text up to .data. Append a read/execute-only
     # paint section after icon installation, leaving every original RVA intact.
     code = bytes.fromhex((ASSETS / 'gazette.txt').read_text())
@@ -145,6 +156,8 @@ def dashboard_accents(data):
             and read32(data, 0xd0) == 0x3eb000 and len(data) % 512 == 0
             and read32(data, 0x22c) + read32(data, 0x228) == len(data)
             and len(code) == 2006, 'Unexpected paint section layout')
+    if theme == 'dark':
+        code = evening_accents(code)
     data[0x86] = 6
     write32(data, 0x9c, read32(data, 0x9c) + 2048)
     write32(data, 0xd0, 0x3ec000)
@@ -203,10 +216,9 @@ def dashboard_accents(data):
         data[site+3] = 0 if site in (0x2b80, 0x2d14) else 0x80  # shared divider
 
 
-def theme_fonts(data, theme):
+def theme_fonts(data):
     # The skin already assigns labels and values to slot 6, news and the
     # Quote of the Day to slot 8, and headings and buttons to slot 0.
-    # Only Moon redirects the dashboard label loop to the bold slot.
     require(data[0x2c1dc2:0x2c1dc5] == bytes.fromhex('8b5b18'),
             'Unexpected dashboard font lookup')
     for slot, face, weight in ((0x2c1d06, b'Arial', 700),
@@ -215,13 +227,8 @@ def theme_fonts(data, theme):
         expected = struct.pack('<5i8B32s', -12,0,0,0,weight,0,0,0,1,0,0,4,0,face)
         require(data[slot:slot+60] == expected, 'Unexpected skin font descriptor')
         # Preserve the stock fallback after LOGFONTA and leave Menlo alone.
-        if theme == 'light':
-            # Retain ANTIALIASED_QUALITY (4), avoiding subpixel color fringes.
-            data[slot+28:slot+60] = PRESS_FACE.ljust(32, b'\0')
-        else:
-            data[slot:slot+60] = data[0x2c1d06:0x2c1d42]
-    if theme == 'dark':
-        data[0x2c1dc4] = 0
+        # Retain ANTIALIASED_QUALITY (4), avoiding subpixel color fringes.
+        data[slot+28:slot+60] = PRESS_FACE.ljust(32, b'\0')
 
 
 # PUSH style operands for the six Research buttons and Go.
@@ -238,7 +245,7 @@ QUOTE_NAMES = (0x1dc4c6, 0x1dca17, 0x1dd7a5)
 QUOTE_PRICES = (0x1dc0ee, 0x1dcac1, 0x1dd84f)
 
 
-def newspaper_dashboard(data, shortcuts):
+def newspaper_dashboard(data, theme, shortcuts):
     # Use existing padding after Quick Search or in the unused shortcut area.
     # No new sections, imports or controls.
     target = 0x2c2358 if shortcuts else 0x2c1600
@@ -301,6 +308,11 @@ def newspaper_dashboard(data, shortcuts):
     # Button 249 has a dedicated color block. Use white on selection teal
     # for both captions. Leave the scrolling text (123) in Menlo.
     control_colors(data, 0x5336, 14, 32, 15, 9)
+    if theme == 'dark':
+        # Ticker switch only. Leave the shared white palette slot intact.
+        require(data[0x5335:0x5341] == bytes.fromhex('6a0fbb8c3f6c00ba01000000')
+                and data[0x5341] == 0xe8, 'Unexpected ticker ink')
+        data[0x5335:0x5348] = bytes.fromhex('68'+THEMES[theme]['selected']+'00') + bytes([0x90])*14
     require(data[0x2c1de8:0x2c1df4] == bytes.fromhex('6a00536a3050ff95a9dc0900'),
             'Unexpected label font loop')
     struct.pack_into('<Bi', data, 0x2c1de8, 0xe9, 0x2c20da-0x2c1ded)
@@ -660,11 +672,25 @@ def ownership_labels(data, theme):
         struct.pack_into('<Bi', data, call-bias, 0xe8, 0x6c2c00-call-5)
         count += 1
     require(count == 25, 'Unexpected diagram label count')
-    # Slot 18 stays pale green in both themes. Slot 12 (company)
-    # changes from deep red in light mode to bright pink in Moon.
-    for pos in [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150af3]:
-        control_colors(data, pos, 0, 18, 19 if theme == 'light' else 0, 18)
-    control_colors(data, 0x150a7f, 15, 12, 0 if theme == 'dark' else 15, 12)
+    shareholders = [0x1500fb, *range(0x15066b, 0x150a7f, 0x74), 0x150af3]
+    for pos in shareholders:
+        control_colors(data, pos, 0, 18, 19, 18 if theme == 'light' else 32)
+    if theme == 'light':
+        control_colors(data, 0x150a7f, 15, 12, 15, 12)
+        return
+    # Teal marks the current company. Holdings use pale teal ink on the strip.
+    control_colors(data, 0x150a7f, 15, 12, 19, 9)
+    for pos in (*range(0x14feb7, 0x1500fb, 0x74), *range(0x15016f, 0x15066b, 0x74)):
+        control_colors(data, pos, 0, 11, 11, 32)
+    # Use solid system-frame rectangles instead of etched lines. Preserve
+    # the eight connectors' IDs, coordinates, class and zero extra style.
+    for call in (0x14e461, 0x14e4a3, 0x14e4e5, 0x14e539,
+                 0x14e5a5, 0x14e5e7, 0x14e629, 0x14e675):
+        require(data[call-11:call] == bytes.fromhex('6a006a006a00b806000000')
+                and data[call:call+5] == struct.pack('<Bi', 0xe8, 0x6bae11-bias-call-5),
+                'Unexpected diagram connector')
+        # xor eax,eax / push WS_CHILD|WS_VISIBLE|SS_BLACKRECT / push eax twice / mov al,6
+        data[call-11:call] = bytes.fromhex('31c0 6804000050 50 50 b006')
 
 
 def standard_buttons(data):
@@ -686,7 +712,7 @@ def apply_palette(data, theme):
     c = THEMES[theme]
     recolor(data, [
         (0x945f,'141d26',c['base']), (0x9485,'142734',c['surface']),
-        (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['grid'] if theme == 'light' else c['shadow']),
+        (0x950f,'be4051',c['loss']), (0x956c,'47596e',c['grid']),
         (0x959c,'cbd7df',c['text']), (0x9602,'28658a',c['selection']),
         (0x962f,'5de0a7',c['gain']), (0x965c,'60d8c5',c['gain']),
         (0x968c,'ff7079',c['loss']), (0x96e9,'64e3bb',c['action']),
@@ -701,73 +727,14 @@ def apply_palette(data, theme):
                 'Unexpected dashboard heading')
         data[start:start+19] = bytes.fromhex('68' + c['heading'] + '00') + b'\x90' * 14
 
-    if theme == 'light':
-        # The supplied newspaper artwork already includes the rules and ink.
-        # Replace only bottom-up BGR pixels, preserving both DIB headers.
-        for pos, name, size in ((0x35eb80, 'headline', (449, 28)),
-                                (0x367f18, 'banner', (998, 105))):
-            pixels = (ASSETS / ('press-' + name + '.bgr')).read_bytes()
-            require(struct.unpack_from('<II', data, pos+4) == size and
-                    read32(data, pos+20) == len(pixels), 'Unexpected newspaper bitmap')
-            data[pos+40:pos+40+len(pixels)] = pixels
-        return
-
-    # Keep the Atlas lettering, including its antialiased edges.
-    for pos in (0x35eb80, 0x367f18):
-        banner = pos == 0x367f18
-        paper = bytes.fromhex(c['surface' if banner else 'base'])
-        ink = bytes.fromhex(c['text'])
-        rose = bytes.fromhex(c['rose' if banner else 'headline'])
-        green, bias = (23, 10) if banner else (29, 9)
-        width, height = struct.unpack_from('<II', data, pos+4)
-        stride = (3*width+3) & ~3
-        require(stride*height == read32(data,pos+20), 'Unexpected artwork layout')
-        left = 570 if banner else 0
-        if banner:
-            require((width, height) == (998, 105), 'Unexpected banner size')
-            draw_chart(data, pos+40, stride, left, height, c)
-        cache = {}
-        for row in range(height):
-            start = pos+40+row*stride
-            for i in range(start+3*left, start+3*width, 3):
-                pixel = bytes(data[i:i+3])
-                if pixel not in cache:
-                    b,g,r = pixel
-                    coverage = max(0, min(1, (g-green)/(248-green)))
-                    accent = max(0, min(1, (g-r-bias)/(127-bias)))
-                    tone = max(0, coverage-accent)
-                    cache[pixel] = bytes(round(p + tone*(t-p) + accent*(a-p))
-                                         for p,t,a in zip(paper,ink,rose))[::-1]
-                data[i:i+3] = cache[pixel]
-
-
-def draw_chart(data, start, stride, width, height, c):
-    """Replace the original chart and street photo in the bottom-up BGR bitmap."""
-    colors = {role: bytes.fromhex(c[role])[::-1] for role in ('surface','grid','gain','loss')}
-
-    def rect(x, y, w, h, role):
-        line = colors[role] * w
-        for row in range(y, y+h):
-            offset = start + row*stride + x*3
-            data[offset:offset+len(line)] = line
-
-    rect(0, 0, width, height, 'surface')
-    for x in range(16, 554, 32):
-        rect(x, 10, 1, 85, 'grid')
-    for y in range(18, 95, 17):
-        rect(10, y, 542, 1, 'grid')
-
-    # Decorative prices in pixels above the lower edge.
-    prices = (19, 26, 23, 29, 34, 30, 40, 46, 41, 38, 31, 35, 40, 37,
-              45, 54, 51, 60, 67, 63, 55, 59, 52, 48, 56, 63, 70, 67,
-              75, 71, 66, 73, 82, 78, 86)
-    for i, (opening, close) in enumerate(zip(prices, prices[1:])):
-        x = 16 + 16*i
-        low = min(opening, close)
-        body = abs(close-opening)
-        role = 'gain' if close > opening else 'loss'
-        rect(x, low-3-i%4, 1, body+8+i%3, role)
-        rect(x-4, low, 9, body, role)
+    # Swap only the padded, bottom-up pixel arrays. Keep both DIB headers.
+    edition = 'press' if theme == 'light' else 'evening'
+    for pos, name, size in ((0x35eb80, 'headline', (449, 28)),
+                            (0x367f18, 'banner', (998, 105))):
+        pixels = (ASSETS / f'{edition}-{name}.bgr').read_bytes()
+        require(struct.unpack_from('<II', data, pos+4) == size and
+                read32(data, pos+20) == len(pixels), 'Unexpected newspaper bitmap')
+        data[pos+40:pos+40+len(pixels)] = pixels
 
 
 def input_font(data):
@@ -816,7 +783,7 @@ def secondary_fonts(data):
         data[pos+1] = 0
 
 
-def help_font(original):
+def help_font(original, theme='light'):
     require(digest(original) == '35a558243db0e64d54822d5e3b948f0f564c3fd4d61b82ed58ae765fb73f3500',
             'Unsupported wsrhelp.exe')
     data = bytearray(original)
@@ -826,6 +793,8 @@ def help_font(original):
     for field in (0x1b4, 0x1dc, 0x204, 0x22c):
         write32(data, field, read32(data, field)+512)
     helper_font(data, 0xf06, 0xcc00, 0xcc40, 0x40f238, 0xc232)
+    if theme == 'dark':
+        data[0xcc5c:0xcc7c] = PRESS_FACE.ljust(32, b'\0')
     return bytes(data)
 
 

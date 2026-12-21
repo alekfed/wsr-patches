@@ -1,11 +1,12 @@
 """Wine control palette and scoped registry edits."""
 import re
 
-# Rosé Pine Moon and the light newspaper edition.
-MOON = dict(base='232136', surface='2a273f', face='393552', text='e0def4',
-            action='c4a7e7', gain='9ccfd8', loss='eb6f92', rose='ea9a97',
-            subtle='908caa', edge='56526e', shadow='403d56', light='605c78',
-            heading='e3b4cf', headline='ea9a97', selection='9ccfd8', grid='393552')
+# Both editions share flat controls and native Wine selection highlighting.
+EVENING = dict(base='24211f', surface='24211f', face='39302b', text='f2e6d7',
+               action='f2e6d7', gain='83cec1', loss='ff948c', subtle='b1a398',
+               edge='a28a76', shadow='50443c', outline='a28a76', heading='ffe1cb',
+               headline='f2e6d7', selection='006d70', selected='fff4e8',
+               grid='50443c', rule='423832')
 PRESS = dict(base='fff1e5', surface='fff1e5', face='f5d6c0', text='1e1713',
              action='211813', gain='006760', loss='a21c30', rose='993c32',
              subtle='756153', edge='aa8b75', shadow='b8a08d', outline='aa8b75',
@@ -16,7 +17,7 @@ def controls(c):
     # Wine paints raised and inset edges with the same four system colors.
     # Blend one line into the face so only one border line stands out.
     if 'outline' in c:
-        # Match both halves of an etched group frame to the salmon strip.
+        # Match both halves of an etched group frame to the heading strip.
         # The button face is paper, with WindowFrame supplying the outline.
         shadow = highlight = c['face']
         dark = light = c['outline']
@@ -27,7 +28,7 @@ def controls(c):
         'ButtonShadow':shadow, 'ButtonDkShadow':dark, 'ButtonHilight':highlight,
         'ButtonLight':light, 'GrayText':c['subtle'], 'Window':c['surface'],
         'WindowText':c['text'], 'WindowFrame':c['edge'], 'Hilight':c['selection'],
-        'HilightText':c['surface'], 'HotTrackingColor':c['gain'], 'Menu':c['surface'],
+        'HilightText':c.get('selected', c['surface']), 'HotTrackingColor':c['gain'], 'Menu':c['surface'],
         'MenuBar':c['surface'], 'MenuText':c['text'], 'MenuHilight':c['selection'],
         'Scrollbar':c['face'], 'AppWorkSpace':c['base'], 'ActiveBorder':c['edge'],
         'InactiveBorder':c['shadow'], 'InfoWindow':c['face'], 'InfoText':c['text'],
@@ -39,9 +40,9 @@ def registry(c):
                for k, v in controls(c).items()}, 'ThemeActive': '"0"'}
 
 
-THEMES = {'dark': MOON, 'light': PRESS}
+THEMES = {'dark': EVENING, 'light': PRESS}
 REGISTRY = {name: registry(colors) for name, colors in THEMES.items()}
-COLOR_KEYS = tuple(controls(MOON))
+COLOR_KEYS = tuple(controls(EVENING))
 COLORS = r'Control Panel\\Colors'
 THEME = r'Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager'
 

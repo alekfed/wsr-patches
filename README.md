@@ -11,7 +11,7 @@ See the [Proof checkpoint and dark theme handoff](DARK_THEME_HANDOFF.md).
 
 ![Newspaper light masthead](screenshots/press-banner.png)
 
-Light mode uses salmon paper, warm outlines, black serif lettering and teal
+Proof (`proof-light-checkpoint`) is the approved light theme. It uses salmon paper, warm outlines, black serif lettering and teal
 and red prices. The masthead and news title use the supplied design at the
 original bitmap dimensions. The news list, ticker and quote controls keep
 their existing behavior. The dashboard uses flat push buttons and single
@@ -22,12 +22,15 @@ The quote panel draws fixed row separators at its tested CrossOver height
 stops the ticker. Headings, buttons, news, the active company,
 financial amounts and streaming company names use bold PT Serif. Labels
 and the startup quote use regular weight. The ticker stays monospaced.
-The light skin requests grayscale antialiasing for these serif fonts without changing
+Both skins request grayscale antialiasing for these serif fonts without changing
 system smoothing settings. QM alerts also use regular PT Serif. Reports retain their fixed-width font.
 
 ![Newspaper news title](screenshots/press-headline.png)
 
-Dark mode retains [Rosé Pine Moon](screenshots/moon.png).
+Evening Edition 02 is the approved dark theme (`evening-dark-checkpoint`).
+It pairs charcoal paper and ivory ink
+with warm heading strips, taupe outlines, pale teal gains and soft red losses.
+Selections, Go and the ticker switch use light lettering on deep teal.
 With hotkeys enabled, press the
 underlined letter on any of the nine [Quick Search buttons](HOTKEYS.md#quick-search)
 while the cursor is outside a text field.
@@ -51,8 +54,8 @@ These changes are included in the `skin` patch with or without hotkeys.
 | `skin` | Version 10 dashboard, [monthly candlestick charts](#monthly-candlestick-charts), banner, news header, fonts, alignment, secondary windows, Help viewer (when present), QM alerts and Windows control colors. |
 | `icon` | Green icon inside WSR.EXE and the QM.EXE alert helper and matching CrossOver menu and macOS launcher icon files when detected. |
 
-Newspaper replaces Rosé Pine Dawn for `--theme light`. Dark mode still uses
-[Rosé Pine Moon](https://rosepinetheme.com/en/palette/). The launcher upgrades
+Newspaper replaces Rosé Pine Dawn for `--theme light`. Evening Edition replaces
+Rosé Pine Moon for `--theme dark`. The launcher upgrades
 previous skins on its next automatic switch. For fixed themes, rerun the installer.
 
 Buy Stock, Sell Stock and all Research Report recommendation states use the
@@ -84,8 +87,6 @@ every app in it. They run separately from the skin installer and its undo comman
 The `skin` option includes candlesticks for stocks, interest rates, bond yields,
 commodities and other monthly histories in both themes and chart sizes.
 
-[View the dark chart](screenshots/chart-moon.png).
-
 Teal shows a rise and rose shows a fall. The wick shows the monthly high
 and low. Each body ends at the monthly close and uses the previous close
 as an **estimated open** because the game supplies only high, low and close.
@@ -93,7 +94,7 @@ A neutral mark indicates the first month of available history, a month after
 a gap, or no visible change at the current scale.
 
 Wicks and horizontal gridlines stay one pixel thick. Both axes and the latest
-quote use 12px bold type (PT Serif in light mode, Arial in dark mode). Each year is centered under its long tick.
+quote use 12px bold PT Serif. Each year is centered under its long tick.
 The ownership diagram uses vertically centered bold labels.
 
 ## Follow macOS appearance at launch
@@ -196,16 +197,18 @@ and themes. The installer itself needs no extra packages.
 The engine builds from verified local bytes. The `assets/` directory includes
 assembly for hotkeys, font initialization, dashboard text and monthly charts.
 `assets/dashboard.txt` contains the hexadecimal bytes of the `.text` section
-assembled from `assets/dashboard.s`. The light build appends a 2,048-byte
+assembled from `assets/dashboard.s`. Each edition appends a 2,048-byte
 read-only executable section named `.paint` from `assets/gazette.txt`,
-assembled from `assets/gazette.s`. It extends the dashboard color handler
+assembled from `assets/gazette.s`. For `assets/evening.txt`, prepend
+`.set EVENING,1` to the assembly before compiling. This variant shares an
+ink routine between news and financial fields after the unchanged report painter. It extends the dashboard color handler
 for the stock price, balance sheet, status fields, news list and native Go
-button. The light theme uses 13px bold PT Serif for section captions.
+button. Both themes use 13px bold PT Serif for section captions.
 News separators appear only at the tested 15px row height to avoid clipping
 other fonts. The Go button keeps its default action and reports its focus and pressed states to the painter.
-The Commodity Trading Desk uses dark ink on salmon for the selected commodity.
+The Commodity Trading Desk uses the theme’s ink on the heading strip for the selected commodity.
 Its disabled buttons use the system gray text color and retain their native
-disabled state. The light theme uses flat buttons in the transaction, commodity,
+disabled state. Both themes use flat buttons in the transaction, commodity,
 report and stock chart dialogs. Report lists retain their fixed-width font and
 original row text, including company selection markers. The report painter
 masks only space-padded trailing `@C` codes with four digits at column 101 or

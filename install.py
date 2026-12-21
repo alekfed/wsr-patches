@@ -260,6 +260,16 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Evening Edition 01 preview.
+            '1f117278d8fd4876e543b926dbd8a92fb00bf2472fdd61966459defaaff45b23': ['skin'],
+            '442ec87c36197445edb189cb2462a0514669206f96e9c8be222ef899a4f507f1': ['skin', 'hotkeys'],
+            'dd9660ee6650705f7de447b18f100f1e31e2af85a4cd6f32fbd6315135981f3a': ['skin', 'icon'],
+            'dca6be0721f5012859eb3ec726eb0d1ff04895a12dfb2391241e88d510df7ebf': ['skin', 'hotkeys', 'icon'],
+            # Outgoing Moon builds at proof-light-checkpoint.
+            '68f9b6f349f3bcf29cb2a4b4e3dc48529d77bd22f219a410428f6859410c42b2': ['skin'],
+            '6cfac1673fee53125663adf4f65bc0287e0af8688cb4de1bfc4cc40fbd7da666': ['skin', 'hotkeys'],
+            '12698fc7a52271964658dd172f3bcb8f5380ca1473407d4bede6af29f9d17eb7': ['skin', 'icon'],
+            '06daf661e7ac30e7875621091fe1b7bf744ac404321107b8d06deaa6230b88da': ['skin', 'hotkeys', 'icon'],
             # Review preview, before full-width report selection.
             '8f7bc4862e6445605e3f9f844fb4b42c689365432e18ff902038b2c1b6679375': ['skin'],
             '4c08bbd6619c24f9c69b60105a28f875dca6856c427d0ead8d267c7e19ed8500': ['skin', 'hotkeys'],
@@ -573,7 +583,7 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         old = current('viewer')
         viewer = initial('viewer') if 'viewer' in first else old
         if 'skin' in options:
-            viewer = engine.help_font(viewer)
+            viewer = engine.help_font(viewer, theme)
         changes['viewer'] = old, viewer
     if 'skin' in options or 'colors' in first:
         old = current('colors')
@@ -646,7 +656,7 @@ def main():
     if 'skin' in options and not args.undo:
         choice = args.theme
         if not choice and not args.yes and not args.only:
-            choice = input('Theme (dark = Moon, light = Newspaper, system) [dark] > ').strip().lower()
+            choice = input('Theme (dark = Evening, light = Newspaper, system) [dark] > ').strip().lower()
         require(choice in (None,'','dark','light','system'), 'Unknown theme')
         theme = resolve_theme(choice or 'dark')
         print('Theme:', theme)

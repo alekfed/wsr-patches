@@ -32,8 +32,7 @@ def check_dashboard(game, theme):
     cpu.hook_add(UC_HOOK_CODE, capture, begin=0x6bae11, end=0x6bae11)
     cpu.emu_start(0x4058d0, 0x405914, count=150)
     assert cpu.reg_read(UC_X86_REG_ESP) == stack
-    frame = [(5, -1, 147, 184, 349, 72, 0x50000012)] if theme == 'dark' else []
-    assert controls == frame + [(16, 205, 152, 187, 339, 66, 0x50200101)]
+    assert controls == [(16, 205, 152, 187, 339, 66, 0x50200101)]
     for y in range(302, 375, 18):
         for x, width in [(87, 57), (225, 37)]:
             pattern = struct.pack('<BI', 104, x) if x > 127 else bytes([106, x])
@@ -43,7 +42,7 @@ def check_dashboard(game, theme):
     assert engine.read32(game, 0x478b-0xc00) == 0x50000381
     for pos in (0x2b6f, 0x2c3a, 0x2d03, 0x2d7d):
         style = 0x50400281 if pos == 0x2c3a else 0x50400201
-        assert engine.read32(game, pos+18) == (style ^ (0x400000 if pos in (0x2b6f,0x2d03) else 0xc00000) if theme == 'light' else style)
+        assert engine.read32(game, pos+18) == (style ^ (0x400000 if pos in (0x2b6f,0x2d03) else 0xc00000))
 
     def caption(pos):
         pos += engine.read32(game, 0x1b4) - 0x2c2200
@@ -81,129 +80,134 @@ def check_dashboard(game, theme):
     cpu.hook_add(UC_HOOK_CODE, get_id, begin=0x820000, end=0x820000)
     buttons = {125,126,127,128,129,130,131,132,134}
     amounts = {208,211,214,217,218,114,157,154,159,153,152,158,161,163,165}
-    if theme == 'light':
-        cpu.mem_write(0x7eb000, game[-2048:])
-        calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5,
-                 0x13dc: 5, 0x414: 1, 0x600: 2, 0x420: 1, 0x428: 1}
-        def paint(machine, address, size, context):
-            slot = address - 0x770000
-            sp = machine.reg_read(UC_X86_REG_ESP)
-            args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
-            result = 1
-            if slot == 0x610:
-                result = {13: 0x605d00, 16: 0xc0d6f5}[args[0]]
-            elif slot == 0x47c:
-                backgrounds.append(args)
-            elif slot == 0x620:
-                machine.mem_write(args[1], b'Go\0')
-                result = 2
-            elif slot == 0x454:
-                machine.mem_write(args[3], struct.pack('<2I', 15, 14))
-            elif slot == 0x660:
-                if args[1] == 0x30:
-                    assert args[1:] == (0x30, 456, 0)
-                    headings.append(args[0])
-                else:
-                    assert args == (123, 0x1a1 if cid == 205 else 0xf2, 0, 0)
-                    result = state
-            elif slot == 0x13dc:
-                clips.append(args)
-            elif slot == 0x420:
-                assert args == (0xd1e2fa,)
-                brushes.append('create')
-                result = 567
-            elif slot == 0x428:
-                assert args == (567,)
-                brushes.append('delete')
-            elif slot == 0x414:
-                assert machine.mem_read(args[0], 60) == struct.pack(
-                    '<5i8B32s', -13,0,0,0,700,0,0,0,1,0,0,4,0,b'PT Serif')
-                created.append(args[0])
-                result = 456
-            elif slot == 0x600:
-                assert args[0] == 12345
-                result = args[1]
-            elif slot == 0x4a0:
-                assert args == (42, {217: 0x301ca2, 205: 0}.get(cid, 0xffffff))
-                colors.append(cid)
-            elif slot == 0x4b0:
-                assert machine.mem_read(args[3], args[4]) == b'Go'
-                captions.append(args[:3])
-            machine.reg_write(UC_X86_REG_EAX, result)
+    def color(role):
+        return int.from_bytes(bytes.fromhex(engine.THEMES[theme][role]), 'little')
 
-        for slot, argc in calls.items():
-            cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
-            cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
-        cpu.hook_add(UC_HOOK_CODE, paint, begin=0x770000, end=0x772000)
-        created, colors = [], []
-        for _ in range(2):
-            headings = []
-            cpu.emu_start(0x6c2a26, 0x6c29b0, count=300)
-            assert cpu.reg_read(UC_X86_REG_EIP) == 0x6c29b0
-            assert cpu.reg_read(UC_X86_REG_ESP) == stack-4
-            cpu.reg_write(UC_X86_REG_ESP, stack)
-            assert headings == [100,101,103,111,113,121,122,124,950]
-            assert len(created) == 1
-        def rect(machine, address, size, context):
-            sp = machine.reg_read(UC_X86_REG_ESP)
-            dest, = struct.unpack('<I', machine.mem_read(sp+8, 4))
-            dims = (509,107) if cid == 205 else (33,20)
-            if cid in (244,246,249):
-                dims = (43,34)
-            machine.mem_write(dest, struct.pack('<4I', 0, 0, *dims))
-        cpu.hook_add(UC_HOOK_CODE, rect, begin=0x820010, end=0x820010)
-        cid = 121
-        cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
-        cpu.mem_write(0x810000-0x88, struct.pack('<I', 345))
+    news_ink = 0 if theme == 'light' else color('text')
+    go_ink = 0xffffff if theme == 'light' else color('selected')
+    separator = 0xd1e2fa if theme == 'light' else color('rule')
+    cpu.mem_write(0x7eb000, game[-2048:])
+    calls = {0x610: 1, 0x47c: 2, 0x620: 3, 0x454: 4, 0x660: 4, 0x4a0: 2, 0x4b0: 5,
+             0x13dc: 5, 0x414: 1, 0x600: 2, 0x420: 1, 0x428: 1}
+    def paint(machine, address, size, context):
+        slot = address - 0x770000
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        args = struct.unpack('<%dI' % calls[slot], machine.mem_read(sp+4, 4*calls[slot]))
+        result = 1
+        if slot == 0x610:
+            result = {13: color('selection'), 16: color('face')}[args[0]]
+        elif slot == 0x47c:
+            backgrounds.append(args)
+        elif slot == 0x620:
+            machine.mem_write(args[1], b'Go\0')
+            result = 2
+        elif slot == 0x454:
+            machine.mem_write(args[3], struct.pack('<2I', 15, 14))
+        elif slot == 0x660:
+            if args[1] == 0x30:
+                assert args[1:] == (0x30, 456, 0)
+                headings.append(args[0])
+            else:
+                assert args == (123, 0x1a1 if cid == 205 else 0xf2, 0, 0)
+                result = state
+        elif slot == 0x13dc:
+            clips.append(args)
+        elif slot == 0x420:
+            assert args == (separator,)
+            brushes.append('create')
+            result = 567
+        elif slot == 0x428:
+            assert args == (567,)
+            brushes.append('delete')
+        elif slot == 0x414:
+            assert machine.mem_read(args[0], 60) == struct.pack(
+                '<5i8B32s', -13,0,0,0,700,0,0,0,1,0,0,4,0,b'PT Serif')
+            created.append(args[0])
+            result = 456
+        elif slot == 0x600:
+            assert args[0] == 12345
+            result = args[1]
+        elif slot == 0x4a0:
+            assert args == (42, {217: color('loss'), 205: news_ink, 1: go_ink}.get(cid, color('text')))
+            colors.append(cid)
+        elif slot == 0x4b0:
+            assert machine.mem_read(args[3], args[4]) == b'Go'
+            captions.append(args[:3])
+        machine.reg_write(UC_X86_REG_EAX, result)
+
+    for slot, argc in calls.items():
+        cpu.mem_write(0x760000+slot, struct.pack('<I', 0x770000+slot))
+        cpu.mem_write(0x770000+slot, struct.pack('<BH', 194, 4*argc))
+    cpu.hook_add(UC_HOOK_CODE, paint, begin=0x770000, end=0x772000)
+    created, colors = [], []
+    for _ in range(2):
+        headings = []
+        cpu.emu_start(0x6c2a26, 0x6c29b0, count=300)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x6c29b0
+        assert cpu.reg_read(UC_X86_REG_ESP) == stack-4
+        cpu.reg_write(UC_X86_REG_ESP, stack)
+        assert headings == [100,101,103,111,113,121,122,124,950]
+        assert len(created) == 1
+    def rect(machine, address, size, context):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        dest, = struct.unpack('<I', machine.mem_read(sp+8, 4))
+        dims = (509,107) if cid == 205 else (33,20)
+        if cid in (244,246,249):
+            dims = (43,34)
+        machine.mem_write(dest, struct.pack('<4I', 0, 0, *dims))
+    cpu.hook_add(UC_HOOK_CODE, rect, begin=0x820010, end=0x820010)
+    cid = 121
+    cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
+    cpu.mem_write(0x810000-0x88, struct.pack('<I', 345))
+    cpu.emu_start(0x408ff0, 0x40969d, count=180)
+    assert cpu.reg_read(UC_X86_REG_ESP) == stack
+    assert fills == [345] and offsets == [(42, 8, 0, 0)]
+    for cid in (244,246,249):
+        offsets.clear()
+        fills.clear()
         cpu.emu_start(0x408ff0, 0x40969d, count=180)
         assert cpu.reg_read(UC_X86_REG_ESP) == stack
-        assert fills == [345] and offsets == [(42, 8, 0, 0)]
-        for cid in (244,246,249):
+        assert fills == [345] and offsets == [(42,0,2,0)]
+    for site in (0x2f37,0x2fa4,0x4a1a,0x4a8a,0x4afa):
+        assert engine.read32(game, site+1) & 0x301 == 0x301
+    for cid, msg, state in [(120,0x138,0),(141,0x138,0),(205,0x134,15),
+                            (205,0x134,17),(234,0x134,15)]:
+        clips, brushes = [], []
+        fills.clear()
+        cpu.mem_write(0x81000c, struct.pack('<3I', msg, 42, 123))
+        cpu.emu_start(0x408ff0, 0x40969d, count=500)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
+        assert cpu.reg_read(UC_X86_REG_ESP) == stack
+        expected = []
+        if cid in (120,141):
+            expected = [(42,0,0,33,1), (42,0,0,1,20), (42,32,0,33,20)]
+        elif cid == 205 and state == 15:
+            expected = [(42,0,y,509,y+1) for y in range(15,91,15)]
+        assert clips == expected
+        news = cid == 205 and state == 15
+        assert brushes == (['create', 'delete'] if news else [])
+        assert fills == [567 if news else 123]*len(expected)
+    assert colors == [205,205]
+    for cid in (1, 101, 257):
+        for state in (0, 4, 8, 12):
+            captions, backgrounds = [], []
             offsets.clear()
             fills.clear()
-            cpu.emu_start(0x408ff0, 0x40969d, count=180)
-            assert cpu.reg_read(UC_X86_REG_ESP) == stack
-            assert fills == [345] and offsets == [(42,0,2,0)]
-        for site in (0x2f37,0x2fa4,0x4a1a,0x4a8a,0x4afa):
-            assert engine.read32(game, site+1) & 0x301 == 0x301
-        for cid, msg, state in [(120,0x138,0),(141,0x138,0),(205,0x134,15),
-                                (205,0x134,17),(234,0x134,15)]:
-            clips, brushes = [], []
-            fills.clear()
-            cpu.mem_write(0x81000c, struct.pack('<3I', msg, 42, 123))
-            cpu.emu_start(0x408ff0, 0x40969d, count=500)
+            cpu.mem_write(0x81000c, struct.pack('<3I', 0x135, 42, 123))
+            cpu.reg_write(UC_X86_REG_EAX, cid)
+            cpu.emu_start(0x408ff0, 0x40969d, count=200)
             assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
-            expected = []
-            if cid in (120,141):
-                expected = [(42,0,0,33,1), (42,0,0,1,20), (42,32,0,33,20)]
-            elif cid == 205 and state == 15:
-                expected = [(42,0,y,509,y+1) for y in range(15,91,15)]
-            assert clips == expected
-            news = cid == 205 and state == 15
-            assert brushes == (['create', 'delete'] if news else [])
-            assert fills == [567 if news else 123]*len(expected)
-        assert colors == [205,205]
-        for cid in (1, 101, 257):
-            for state in (0, 4, 8, 12):
-                captions, backgrounds = [], []
-                offsets.clear()
-                fills.clear()
-                cpu.mem_write(0x81000c, struct.pack('<3I', 0x135, 42, 123))
-                cpu.reg_write(UC_X86_REG_EAX, cid)
-                cpu.emu_start(0x408ff0, 0x40969d, count=200)
-                assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
-                assert cpu.reg_read(UC_X86_REG_ESP) == stack
-                if cid == 1:
-                    delta = int(bool(state & 4))
-                    assert captions == [(42, 9+delta, 3+delta)], (captions, offsets, backgrounds, fills, state)
-                    assert backgrounds == [(42, 0x605d00)]
-                    assert fills == [123]*(2 if state & 8 else 1)
-                    assert offsets == [(42, 33 if state & 8 else 34, 0, 0)]
-                else:
-                    assert not (captions or backgrounds or fills or offsets)
+            if cid == 1:
+                delta = int(bool(state & 4))
+                assert captions == [(42, 9+delta, 3+delta)], (captions, offsets, backgrounds, fills, state)
+                assert backgrounds == [(42, color('selection'))]
+                assert fills == [123]*(2 if state & 8 else 1)
+                assert offsets == [(42, 33 if state & 8 else 34, 0, 0)]
+            else:
+                assert not (captions or backgrounds or fills or offsets)
 
-    for cid in buttons | amounts | {1, 133, 176, 205, 951}:
+    for cid in buttons | amounts | {1, 133, 176, 205, 209, 216, 219, 432, 951}:
         for brush in (0, 321):
             cpu.mem_write(0x81000c, struct.pack('<3I', 0x138, 42, 123))
             cpu.mem_write(0x810000-0x88, struct.pack('<I', brush))
@@ -213,16 +217,17 @@ def check_dashboard(game, theme):
             colors, backgrounds = [], []
             cpu.emu_start(0x408ff0, 0x40969d, count=180)
             assert cpu.reg_read(UC_X86_REG_EIP) == 0x40969d
-            assert colors == ([217] if theme == 'light' and cid == 217 else [])
-            tinted = theme == 'light' and cid in {176,208,211,214,217,218}
-            assert backgrounds == ([(42, 0xc0d6f5)] if tinted else [])
+            tinted = cid in {176,208,211,214,217,218}
+            explicit_ink = cid == 217 or (theme == 'dark' and tinted)
+            assert colors == ([cid] if explicit_ink else [])
+            assert backgrounds == ([(42, color('face'))] if tinted else [])
             assert cpu.mem_read(0x810000-0x88, 4) == struct.pack('<I', 123 if tinted else brush)
             assert cpu.reg_read(UC_X86_REG_ESP) == stack
             if cid in {208,211,214,217,218}:
                 assert fills == [123]
             else:
                 assert fills == ([brush] if brush and cid in buttons | amounts else [])
-            expected = (0, 4 if theme == 'light' else 3) if cid in buttons else (-3, 0)
+            expected = (0, 4) if cid in buttons else (-3, 0)
             assert offsets == ([(42, *expected, 0)] if cid in buttons | amounts else [])
 
 
@@ -486,8 +491,7 @@ if __name__ == '__main__':
         for options in (['skin'], ['skin', 'hotkeys', 'icon']):
             game = engine.render(base, options, theme)
             check_dashboard(game, theme)
-            if theme == 'light':
-                check_newspaper(game)
-                check_commodity(game)
-                check_report(game)
+            check_newspaper(game)
+            check_commodity(game)
+            check_report(game)
     print('Passed dashboard, report masking, commodity layout, disabled button and text offset checks.')
