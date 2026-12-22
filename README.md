@@ -9,14 +9,16 @@ It supports the specific 32-bit 9.85 release identified by the hashes in
 
 Choose `--theme light` for Proof, `--theme dark` for Evening Edition 02, or
 `--theme system` to [follow macOS appearance at launch](#follow-macos-appearance-at-launch).
-Both screenshots show Worthington Industries on the same game date in CrossOver.
+Both CrossOver screenshots show Dell Computer Corp. (DELL) on May 31, 2029.
+The borderless masthead shows the New York Stock Exchange on Broad Street
+and One World Trade Center across the Hudson, in daylight and at night.
 
 ### Proof · Light
 
 Salmon paper, dark serif lettering and warm outlines frame the news and quotes.
 Teal marks gains and deep red marks losses.
 
-![Proof Trading Desk with Worthington Industries selected, financial headlines and streaming quotes](screenshots/proof-desk.png)
+![Proof Trading Desk with Dell selected and the daytime masthead](screenshots/proof-desk.png)
 
 ### Evening Edition 02 · Dark
 
@@ -24,7 +26,7 @@ Ivory lettering and taupe outlines sit on charcoal paper. Gains appear in pale
 teal and losses in soft red. Selections, Go and the ticker switch use light
 lettering on deep teal.
 
-![Evening Edition 02 Trading Desk with the same company, headlines and streaming quotes](screenshots/evening-desk.png)
+![Evening Edition 02 Trading Desk with Dell selected and the nighttime masthead](screenshots/evening-desk.png)
 
 ### Shared layout and controls
 
@@ -233,3 +235,11 @@ the expanded layout from `engine.skin`. The chart file `assets/charts.txt`
 uses virtual addresses from the section names in `assets/charts.s`. The BGR
 files contain replacement dashboard artwork. No game installation, saves,
 registry, or license data are required in the repository.
+
+## Masthead credits
+
+The façade drawings adapt [TomasEE’s view of the New York Stock Exchange](https://commons.wikimedia.org/wiki/File:New_York_Stock_Exchange_-_panoramio_%282%29.jpg)
+([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+The waterfront drawings adapt [DavFace’s March 2019 panorama from Jersey City](https://commons.wikimedia.org/wiki/File:Lower_Manhattan_from_Jersey_City_March_2019_Panorama.jpg)
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+The cropped, re-illustrated waterfront views share that same license.

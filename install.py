@@ -260,6 +260,24 @@ def plan(files, options, undo=False, theme='dark', switch=False):
         # Match the installed build, including pre-theme installer versions.
         # Earlier builds before the text and button contrast fixes.
         legacy = {
+            # Broad Street mastheads with the original dialog frame.
+            'c20edcf417519b37d41b3753042f7202767b7f2ba96c0ff8cebb171c54357670': ['skin'],
+            '2c2744e39336a1eaedfcbc2c9ac7d83040eb9332295a7eb315a32948e0ed0279': ['skin', 'hotkeys'],
+            '5f87f30e36b6976abb37a5e8084eb81ec4cbf7bb0858e83d77add91e2550e589': ['skin', 'icon'],
+            '74401f240f412ce095d284360a8068966f4392d502350f997c8b9513b278feb2': ['skin', 'hotkeys', 'icon'],
+            '89842b10da074059f034197bedeb8ff3fa907b97aeb4d3713689925a68701dd8': ['skin'],
+            '4656446e03e9cd446d63d97b1762fec20adb1999f46e348535ac86e03d890193': ['skin', 'hotkeys'],
+            '2155d48ae299db30a5bcb9f9b3a7c3af4fbeb954a18033d310fbc721ea021164': ['skin', 'icon'],
+            'ae62fbeac2edac52554563716b2ca74417f5f6850632e1dcb15452e106522b21': ['skin', 'hotkeys', 'icon'],
+            # Proof and Evening before the Broad Street and Hudson engravings.
+            '1feb25d37891766ab65f60f337ac125f2b08f283bf2f937c03382c264036f1f5': ['skin'],
+            'bdaffd9e50880fcad81313927dbc28591e049b8c266dc3967f432cdab6522333': ['skin', 'hotkeys'],
+            '16e251279e9f3b9b385aab7963e2b26c48971399430d43669fe230af6fe5b444': ['skin', 'icon'],
+            '8c491aa1cc9fc19f1ab3771d806ac2f60b7567a3a50cc9a9ecb2c6eae39c515d': ['skin', 'hotkeys', 'icon'],
+            '41047e20d38432a5acf8a7e30cb7538aed10a9092b9d658bafaca4b25235e3f3': ['skin'],
+            '3e67f1dfefc04ee052a9727e23eafd157aa8f5c887897925485e855a1f96886b': ['skin', 'hotkeys'],
+            '926466f9945f508be7b48b53f5f6cd68c019e90d65f5d240b8f9172bd1c11cc4': ['skin', 'icon'],
+            '37200bd4da11fd1ddbc8cf6cff7df1a691981a5d9fa42f200f6439820f980144': ['skin', 'hotkeys', 'icon'],
             # Evening Edition 01 preview.
             '1f117278d8fd4876e543b926dbd8a92fb00bf2472fdd61966459defaaff45b23': ['skin'],
             '442ec87c36197445edb189cb2462a0514669206f96e9c8be222ef899a4f507f1': ['skin', 'hotkeys'],

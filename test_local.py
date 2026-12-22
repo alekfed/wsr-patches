@@ -12,12 +12,12 @@ import install
 import palette
 
 
-# Approved proof-light-checkpoint, indexed by hotkeys + 2*icon.
+# Proof with Broad Street and Hudson engravings, indexed by hotkeys + 2*icon.
 PROOF = (
-    '1feb25d37891766ab65f60f337ac125f2b08f283bf2f937c03382c264036f1f5',
-    'bdaffd9e50880fcad81313927dbc28591e049b8c266dc3967f432cdab6522333',
-    '16e251279e9f3b9b385aab7963e2b26c48971399430d43669fe230af6fe5b444',
-    '8c491aa1cc9fc19f1ab3771d806ac2f60b7567a3a50cc9a9ecb2c6eae39c515d',
+    'dfa032776f5d5b0c868f683b11172a3030b67972f290e84c1cdb64c627023b92',
+    '4f51a9781b69c02a33e70ef9dd1600994112cafc1206d7422acede1200988f92',
+    '7fe3f1bc88032fa7fec1e59793a5a6f8eb568da20e94f76a66d5b072627fa698',
+    'e196f9cd581c277febea65e540a2e5dc1eaae37f0af00bc951b3d61546dc326b',
 )
 
 def check_editions(dark, light, options):
@@ -141,6 +141,7 @@ def test(source):
                             engine.icon(expected, helper=True)
                         assert helper.read_bytes() == expected
                         game = exe.read_bytes()
+                        assert engine.read32(game, 0x2afe) == 0x5000010e  # borderless masthead
                         assert game[0x16dd9] == 7  # monospace report
                         for pos in (0x16951, 0x171ed, 0x20baa8, 0x20d24e, 0x283f3e, 0x284448):
                             assert game[pos+1] == 0

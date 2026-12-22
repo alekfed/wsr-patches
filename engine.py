@@ -11,6 +11,7 @@ ORIGINAL = '20b887637fb15c9eca1b516812dd81552aad12c080e4d88328ab54a41cceeba4'
 KEYS = '42ae607fa3abe10d2052d9a4ed2e09f3852b1de61b0610ce558fe9198e4b0958'
 LEGACY_KEYS = '784d17a1a72f1e2a58bf873bfa2e91a55d4db35ee39d952a493f1b0e3f9794b0'
 ATLAS = '880a88ae4e03af765beaf296100a52c424ef1d98f94fa017ae9576659b2722d7'
+SKIN_WITH_KEYS = '91e714a4fff56151f2f3fd80594f762081090b10155ca0055e213dd32601ffc5'
 QM = '8460fed180fbbb5589a81f68c9d2e15678d9db343401f91588ebb2e86179fcdc'
 DARK_QM = '41605efb853ddae2a4dd89b52225d2da227818c04329cbc7112ab30628e718e5'
 
@@ -66,10 +67,11 @@ def skin(data):
     for i, raw in enumerate((0x2c2000, 0x35d600, 0x35ea00, 0x3b5000)):
         write32(data, 0x1b4 + i * 40, raw)
     delta(data, 'skin')
-    for pos, name in [(0x35eb80, 'headline'), (0x367f18, 'banner')]:
-        pixels = (ASSETS / (name + '.bgr')).read_bytes()
-        require(read32(data, pos + 20) == len(pixels), 'Unexpected bitmap size')
-        data[pos + 40:pos + 40 + len(pixels)] = pixels
+    # The theme supplies the news title in newspaper_dashboard.
+    pos = 0x367f18
+    pixels = (ASSETS / 'banner.bgr').read_bytes()
+    require(read32(data, pos + 20) == len(pixels), 'Unexpected bitmap size')
+    data[pos + 40:pos + 40 + len(pixels)] = pixels
 
 
 def icon(data, *, helper=False):
@@ -107,7 +109,7 @@ def render(base, options, theme='dark'):
     if 'skin' in options:
         skin(data)
         if 'hotkeys' in options:
-            require(digest(data) == ATLAS, 'Skin differs from Atlas')
+            require(digest(data) == SKIN_WITH_KEYS, 'Skin failed verification')
         theme_fonts(data)
         dashboard_inputs(data)
         themed_text(data)
@@ -246,6 +248,11 @@ QUOTE_PRICES = (0x1dc0ee, 0x1dcac1, 0x1dd84f)
 
 
 def newspaper_dashboard(data, theme, shortcuts):
+    # Remove WS_DLGFRAME from the masthead only. Keep SS_BITMAP and SS_NOTIFY.
+    require(data[0x2afd:0x2b02] == bytes.fromhex('68 0e014050'),
+            'Unexpected masthead style')
+    write32(data, 0x2afe, 0x5000010e)
+
     # Use existing padding after Quick Search or in the unused shortcut area.
     # No new sections, imports or controls.
     target = 0x2c2358 if shortcuts else 0x2c1600
